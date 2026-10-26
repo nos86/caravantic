@@ -21,6 +21,12 @@ Stato: Confirmed = dichiarato dall'utente · Assumed = ipotesi da confermare · 
 
 **REQ-EL-005** (Must, Confirmed/Open) — **4 uscite a relè generiche, contatto N.O.** (Confirmed, utente 2026-10-14), non più dedicate alla sola telecamera scarico grigie (primo carico previsto). Portata contatti e tipo di carichi per canale da definire (OPEN-13); se ≤ 2 A riuso dello stadio relè rev. 1 (IM06 + BSS138), replicato ×4.
 
+**REQ-EL-010** (Must, Assumed) — Pilotaggio on/off della **pompa acqua 12 V DC** (utente, 2026-10-26: pompa nel perimetro della scheda idraulica; tipo, corrente e comando **non misurati**). Interruttore **low-side** a N-MOSFET sul ritorno della pompa, comando 3,3 V da GPIO tramite traslatore a fotoaccoppiatore, ricircolo (Schottky) in parallelo alla pompa. *Rationale:* stessa famiglia di circuito del pistone (A2), già dimensionata; on/off perché un'ipotesi di PWM non è stata richiesta. *Caso peggiore di progetto (Assumed, da sostituire con la misura):* I_run ≤ 5 A, I_picco/stallo ≤ 8 A (oltre, shunt, MOSFET e connettori vanno rivisti: vedi `schematic/a9_pompa.md`) a 10–14,6 V (picchi sul rail fino a ≈ 38 V, REQ-EL-002). *Stato sicuro (REQ-SW-002):* con GPIO in reset o flottante la pompa è spenta per sola rete passiva. *Acceptance:* [B] pompa off con GPIO flottante, in reset e a MCU spenta; [B] V_GS ≥ 9 V con rail a 10 V e ≤ 13 V con rail a 16 V; [B] T_J stimata (ΔT misurata sul case) < 125 °C a 60 °C ambiente alla corrente di regime misurata; [B] spegnimento senza V_DS oltre 40 V con carico induttivo reale.
+*Limite noto (Assumed):* commutazione lenta allo spegnimento (τ ≈ 125 µs, totale ≈ 300–400 µs): **solo on/off, nessun PWM**.
+
+**REQ-EL-011** (Must, Assumed) — **Misura della corrente della pompa** su shunt low-side con amplificatore di shunt, uscita analogica verso l'ADC (`IN_PUMP_SENSE`, ≤ 2,45 V). Scopi (Assumed): spegnimento firmware per sovracorrente/stallo e **protezione a secco** dal calo di corrente. *Caso di progetto (Assumed):* fondo scala ≥ 9,8 A (R_shunt 5 mΩ, G = 50, 0,25 V/A), risoluzione ≤ 100 mA dopo calibrazione di zero e fondo scala; soglia di spegnimento da impostare in firmware dopo la misura. *Rationale:* stessa catena del pistone (INA180A2, filtro 2×100 Ω + 10 nF, clamp 3,3 V). *Acceptance:* [B] errore ≤ ±0,1 A su 0–8 A dopo calibrazione, contro un amperometro di riferimento; [B] il calo di corrente a secco è distinguibile dal regime con la pompa reale (soglia da definire con la misura); [B] uscita ≤ 3,3 V con pompa in stallo.
+*Protezioni (Assumed):* fusibile a monte, non sulla scheda (come sul pistone), dimensionato sulla pompa; **nessun limite di corrente hardware**; spegnimento solo firmware (stessa logica accettata per il pistone, 2026-10-22).
+
 **Ingresso IN-AUX2** (REQ-EL-009 e REQ-EL-008, definiti in [`../elettrica/frd.md`](../elettrica/frd.md)): copia del circuito IN-AUX1, sulla scheda idraulica.
 
 ### 1.2 Interfaccia / protocollo
@@ -59,11 +65,12 @@ Note: verso della caratteristica (0 Ω = vuoto o pieno) da verificare sul pezzo 
 | OPEN-13 | 4 relè generici: carichi previsti per canale, corrente/tensione contatti, solo 12 V DC o anche 230 V AC, assorbimento bobine | EL-005 |
 | OPEN-14 | Sonda grigie (morsetto 13 DS300): da misurare con multimetro sul DS300 reale — tensione a vuoto fra i due poli (DC/AC, polarità), corrente di corto, resistenza della sonda in aria e immersa/sporca; sonda spostata sulla board o in parallelo al DS300? | IF-011 |
 | OPEN-15 | Sender livello chiare: da misurare con multimetro sul pezzo reale — resistenza a vuoto e a pieno (verso: 0 Ω = vuoto o pieno?), 2 fili o corpo a massa, corrente massima tollerata, lunghezza cavo | IF-003 |
-| NEW-1 | **Pompa**: tipo (12 V DC?), corrente di spunto/regime, comando (on/off o PWM?), protezione a secco, misura di corrente? Nessun requisito scritto: usare la skill `hardware-requirements-engineer` | — |
+| NEW-1 | **Pompa** — requisiti scritti il 2026-10-26 (EL-010, EL-011, tutti Assumed). Resta da **misurare sulla pompa reale** a 10 V e 12 V: modello e tipo (12 V DC a membrana?), corrente a vuoto/regime/spunto/stallo, corrente a secco (per la soglia di protezione), pressostato interno sì/no (cambia la corrente a pompa ferma), on/off o PWM (il circuito supporta solo on/off), connettore e fusibile | EL-010, EL-011 |
 
 ## 3. Registro assunzioni
 
 - Correnti di valvola (0,5 A run / 2 A picco) e pistone (5 A run / 10 A stallo): ipotesi di caso peggiore, non da datasheet (EL-003, EL-004, OPEN-04). Il rapporto fra i due fondo scala (2,5 A vs 12 A) suggerisce due canali di misura separati: **deciso dall'utente il 2026-10-14 (Confirmed)**, f.s. 2,5 A (valvola) e 12 A (pistone). Catena in `docs/components.md` sez. A2 (Proposto).
+- Pompa (EL-010, EL-011): I_run ≤ 5 A, I_stallo ≤ 8 A, on/off, fondo scala misura 9,8 A: **ipotesi di progetto, non misurate né da datasheet** (nessuna pompa identificata). Dimensionamento in `schematic/a9_pompa.md`.
 
 ## 4. Proposta OPEN-07 — interfaccia comando cabina
 

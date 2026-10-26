@@ -425,3 +425,14 @@ Sezione A5 — misura dei due shunt energetici (IF-005): batteria servizi e seco
 - Rischi / note: stato di produzione "Active" solo da DigiKey (debole), datasheet unico del 2019; LGA a pad nascosti come sopra; CAP richiede un condensatore di almeno 10 µF a bassa ESR (raccomandazione MEMSIC nella descrizione dei pin; pagina non annotata); il driver ha un'unica frequenza fissa (100 Hz, modalità continua).
 
 ---
+
+## Pompa acqua (A9) — **Proposto / Assumed** (2026-10-26)
+
+- Requisiti: REQ-EL-010 (on/off low-side), REQ-EL-011 (misura di corrente), REQ-SW-002 (stato sicuro). Foglio: [`schematic/a9_pompa.md`](schematic/a9_pompa.md). **Pompa non identificata né misurata (NEW-1): ogni valore di corrente è un'ipotesi di progetto (5 A regime, 8 A stallo).**
+- Componenti: nessun part number nuovo. Stessi della catena pistone (A2), vedi sopra: Q (VBsemi `IPD50N06S4L-12-VB`), U-DRV (TLP293), D1 (SS56), zener di gate 12 V (BZT52C12S), INA180A2 clone LX, clamp 3,3 V (BZT52C3V3). Le verifiche di quelle sezioni valgono qui solo per i parametri già letti sul datasheet; il resto del dimensionamento è calcolo mio (vedi a9).
+- **Shunt R7 5 mΩ:** P/N **da scegliere**, 2512, ≥ 1 W, tolleranza ≤ 1 %, TCR basso, collegamento Kelvin. Dissipa 0,125 W a 5 A, 0,32 W a 8 A. Disponibilità 5 mΩ nella famiglia RALEC LR2512 **non verificata**.
+- **Punti non verificati:** CTR del TLP293 a I_F 1–2 mA su −25…85 °C e invecchiamento; SS56 in SMA a 5 A; tempi di spegnimento (Q_gd del clone non letto); solo on/off (nessun PWM).
+- Fusibile a monte e connettori P2/P3: da dimensionare con NEW-1.
+
+### Nota sul livello acque chiare (A4)
+Lo schematico del 2026-10-26 usa **INA219BIDCNT (SOT-23-8)** come U5, non l'INA219BIDR (SOIC-8) della sezione U_LVL sopra: stessi parametri di misura (il datasheet TI SBOS448G copre entrambi i package), ma il P/N e il footprint vanno aggiornati nel registro; codice LCSC del DCNT non verificato.
