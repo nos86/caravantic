@@ -436,3 +436,52 @@ Sezione A5 — misura dei due shunt energetici (IF-005): batteria servizi e seco
 
 ### Nota sul livello acque chiare (A4)
 Lo schematico del 2026-10-26 usa **INA219BIDCNT (SOT-23-8)** come U5, non l'INA219BIDR (SOIC-8) della sezione U_LVL sopra: stessi parametri di misura (il datasheet TI SBOS448G copre entrambi i package), ma il P/N e il footprint vanno aggiornati nel registro; codice LCSC del DCNT non verificato.
+
+## Q7 / Q_PWR — sostituto proposto: **NCE (Wuxi NCE Power) NCE6050KA (LCSC C96013, TO-252-2L)** — **Proposto** (2026-10-28)
+
+- Requisiti: REQ-EL-004 (pistone), REQ-EL-010 (pompa), REQ-SW-002 (stato sicuro). Motivo: l'Infineon IPD50N06S4L-12 non è su LCSC e il clone `IPD50N06S4L-12-VB` non risulta in nessuna ricerca LCSC. Candidato alternativo valutato: VBsemi FQD50N06-VB (C725048), vedi sotto.
+- **Datasheet letto direttamente** (NCE Power v2.0, PDF fornito dall'utente, estratto con `pdftotext`; testo tabellare in parte confuso, valori letti come segue). Valori a 25 °C: V_DS 60 V (BV_DSS min 60 V); V_GS ±20 V; I_D 50 A (35,4 A a T_C = 100 °C), I_DM 200 A; P_D 85 W; E_AS 300 mJ (L = 0,5 mH); T_J −55…175 °C; **R_DS(on) 14 mΩ typ / 20 mΩ max a V_GS = 10 V, I_D = 20 A**; V_GS(th) 1,4 / 1,9 / 2,5 V; Q_g 50 nC (Q_gs 6, Q_gd 15); C_iss 2050 pF, C_oss 158, C_rss 120; V_SD 1,2 V max; R_θJC 1,8 °C/W. **100 % UIS e V_DS testati.** Q_g, capacità e tempi sono "guaranteed by design, not subject to production".
+- **Non nel datasheet:** R_θJA, R_DS(on) a 4,5 V, valore a caldo (Fig. 4 non leggibile nel testo).
+- **Stima mia (non datasheet), T_amb 60 °C, R_DS(on) a caldo ≈ 34 mΩ (20 mΩ × 1,7 assunto), R_θJA 40–62 °C/W assunto:** 5 A → 0,85 W, T_J ≈ 94–113 °C; 7 A → 1,7 W, T_J ≈ 127–163 °C (margine stretto: servono ≥ 6 cm² di rame con vie termiche sotto il drain); 1,5 A trascurabile. Gate a 9,5–12 V: R_DS(on) garantito a 10 V (più vicino); τ di spegnimento ≈ R3·C_iss = 47 kΩ × 2,05 nF ≈ 96 µs.
+- **Aperti:** stock, prezzo e classe su LCSC non verificati (JLCPCB, fonte debole: Extended, MSL 1); nessuna seconda fonte indipendente oltre al datasheet NCE e ai distributori; fattore a caldo di R_DS(on) e R_θJA assunti; prova in ingresso su qualche pezzo (R_DS(on) e V_GS(th) a 9,5 V, 5–7 A). Non confondere con NCE6050K (senza A, die diverso: C_iss 900 pF, Q_g 30 nC) né con il clone VBsemi `NCE6050KA-VB`.
+- **Alternativa valutata: VBsemi FQD50N06-VB (C725048)** — 10 mΩ typ senza massimo, datasheet derivato da un modello Vishay (ECN Vishay nel disegno), cifre discordi fra PDF (10 mΩ), sito VBsemi (9 mΩ) e LCSC (12 mΩ), valori "design aid, not subject to production testing"; stock LCSC non verificato (una ricerca riporta 325 pz). Stessi valori dell'IPD50N06S4L-12-VB già usato, ma non provato che sia lo stesso silicio. Scartato come prima scelta per qualità dei dati.
+- Zener di gate 12 V (D2/D6) e ricircolo SS56 invariati; la scelta non cambia il circuito, solo il part number (footprint TO-252-2L, pinout G/D/S da riconfermare sul datasheet NCE).
+
+## U_EX1 (expander I²C, 2 ingressi + 2 uscite lente, A8) — TI **PCA9536DGKR** (LCSC **C2649389**, VSSOP-8) — **scelto dall'utente il 2026-10-28**
+
+- Requisiti: REQ-IF-013 (CAN, via liberazione di pin), REQ-EL-010 (pompa, `OUT_PUMP_ENA` su GP15), REQ-EL-012/013 (ingressi `SIG_ENA_SW`, `SIG_ACT_RAIL`; uscite `CAM_PWR_CMD`, `AUX_CMD` (funzione Open)), REQ-SW-002 (stato sicuro delle uscite: pull-down del pilota ≤ 4,7 kΩ, registro uscite a 0 prima della configurazione, nessun RESET: vedi a8 §1). Foglio EasyEDA: U7. Mappa: [`schematic/a8_mappa_pin.md`](schematic/a8_mappa_pin.md). Stato: **Proposto** (componente scelto dall'utente, dati non ancora riverificati da `datasheet-verifier`).
+- **Identificazione:** pagina LCSC C2649389 = Texas Instruments PCA9536DGKR, VSSOP-8-0,65 mm, "Remote 4-bit I²C and SMBus I/O expander", stock e prezzo non letti (pagina senza dati), fonte debole.
+- Parametri letti sul datasheet TI PCA9536 (testo estratto dal PDF, sezioni 6.3, 6.5, 8.4, 8.6.1, packaging; mono-fonte): VCC 2,3–5,5 V; −40…+85 °C; 4 I/O push-pull, **5 V tolleranti**; ingressi VIL P-port ≤ 0,3·VCC; **indirizzo fisso 0x41** (65 dec.); **all'accensione tutti ingressi con pull-up debole ≈ 100 kΩ a VCC**; **nessun pin RESET né INT**; POR interno; package VSSOP-8 (DGK) Active, **SOIC-8 (D) Obsolete**; body 3,0 × 3,0 mm (VSSOP). **Nota TI "Power-On Reset Errata":** il POR può non scattare se la rampa di VCC è fuori specifica (Fig. 10-1 del datasheet).
+- ESPHome: componente `pca9554` con `pin_count: 4` e `address: 0x41`, PCA9536 dichiarato provato dalla pagina ESPHome (letta il 2026-10-28); `interrupt_pin` non usato (polling).
+- Indirizzi sul bus idraulica (0x30, 0x40, 0x41, 0x49, 0x6A): nessuna sovrapposizione.
+- Alternative viste: TI TCA9536 (4 bit, VSSOP-8 o X2SON, 1,65–5,5 V, −40…+125 °C, base 0x41, varianti A/B/C con altri indirizzi, A = 0x40 collide con l'INA219; supporto ESPHome non citato); TCA6408A (8 bit, VQFN-16 3×3 mm o TSSOP-16) se serve per l'elettrica; MCP23017 (16 bit, SOIC-28) già registrato in `docs/components.md`.
+- **Uscite (decisione utente 2026-10-28):** all'accensione i pin sono ingressi alti (pull-up debole ≈ 100 kΩ); registro Output Port con default 1111 1111 (letto sul datasheet, Tab. 8-2/8-4): scrivere 0 prima di configurare il pin come uscita; con un reset della sola MCU le uscite mantengono lo stato.
+- Punti aperti: funzione di `AUX_CMD`; destino di `SIG_AUX2`; stock LCSC e prezzo di C2649389; footprint EasyEDA; capacità totale del bus I²C con 5 dispositivi; rampa del 3V3 contro l'errata POR.
+
+## U_CAN (transceiver CAN, REQ-IF-013) — TI **TCAN1042HVDRQ1** (LCSC **C485807**, SOIC-8) — **scelto dall'utente il 2026-10-28** (variante da me proposta); dati ancora Proposto
+
+- Requisito: REQ-IF-013 (bus privato, tx/rx, 250–500 kbit/s, 10–20 m, massa comune, Assumed). Pin MCU: `CAN_TX` GP21, `CAN_RX` GP22 (`schematic/a8_mappa_pin.md`).
+- **Perché questa variante:** il suffisso **V** dà il pin VIO (pin 5) che porta i livelli di TXD/RXD a 3,3 V; senza V (es. TCAN1042H, C130131) RXD esce a ≈ 5 V verso un GPIO del C6 non tollerante a 5 V. **H** = ±70 V di guasto sul bus. **Senza G: 2 Mbps** (la G sale a 5 Mbps, non serve a 250–500 kbit/s). Il suffisso **Q1** è la versione automotive della stessa parte. (Valutata anche la TCAN1042HGVDRQ1, C132550: identica tranne i 5 Mbps.)
+- Verifica: datasheet TI **SLLSES7D (marzo 2016, rev. ottobre 2021)**, tabelle estratte con `pdftotext` dal PDF locale e lette da me (famiglia H/HG/HGV/HV); il sottoagente `datasheet-verifier` ha avuto solo snippet e Features. **Mono-fonte.** Valori letti:
+  - VCC 4,5–5,5 V; **VIO 3–5,5 V** (non 1,7 V: la rail 3V3 deve stare ≥ 3,0 V; ME6217 3V3 ±2 % dà margine); TXD VIH 0,7·VIO, VIL 0,3·VIO; RXD VOH 0,8·VIO; STB: VIH/VIL a VIO (variante V).
+  - Guasto sul bus ±70 V (variante H), modo comune ±30 V, ESD bus HBM ±16 kV (Features).
+  - **STB è tirato su internamente: pin flottante = Standby.** Va **legato a GND** (modo normale), non lasciato libero né a pull-up (correzione al mio schema "resistenza": basta 0 Ω o resistenza a GND; perdita IIL 2–20 µA).
+  - **TXD è tirato su internamente a VIO** (recessivo se flottante); con il weak pull-up ≈ 45 kΩ di GP21 al reset il bus resta recessivo.
+  - Timeout di dominante TXD 1,2–3,8 ms (velocità minima ≈ 10 kbit/s).
+  - Loop delay totale tip. 100–110 ns, **max 160–175 ns**; V_OD dominante 1,5–3 V su 50–65 Ω; modo standby con 5 µA max (con VIO).
+  - ICC: 1,5–2,5 mA recessivo, 40–70 mA dominante (60 Ω), 45–80 mA (50 Ω), 180 mA max con guasto: **budget del +5 V da verificare** (OPEN-08: il convertitore 5 V non è scelto).
+  - Passivo se non alimentato (bus e pin logici ad alta impedenza). Temperatura giunzione −55…150 °C. Package D = SOIC-8 4,9×6 mm; DRB = VSON-8 3×3 mm (non verificato per le H/HV/HGV).
+- **Non offre il modo "solo ascolto"** (silenzioso): solo standby (STB alto = driver e ricevitore spenti). Non serve, il nodo trasmette. **Nessun pin SPLIT:** terminazione split solo con componenti esterni.
+- **Esterni (Assumed):** terminazione 120 Ω **selezionabile con jumper a saldare** (resistenza 120 Ω 1 %, 0603); eventuale choke di modo comune e TVS sul connettore da decidere con il connettore (non definito); 100 nF su VCC e su VIO vicino ai pin.
+- LCSC: **C485807 = TCAN1042HVDRQ1**, SOIC-8, 4,5–5,5 V (pagina letta il 2026-10-28; **stock, prezzo e stato non visibili**, fonte debole; la pagina scrive "VIO non indicato" e dà 22 µA di standby, valore delle varianti senza V: sul datasheet la V è 5 µA max con VIO). Alternativa C132550 (HGVDRQ1, 5 Mbps). TI indica TCAN1044A-Q1 come sostituto più recente (non EOL del 1042). La TCAN1042HDR (C130131, 2.870 pz il 28/10) non ha VIO: scartata.
+- Alternative viste e non analizzate: NXP TJA1051T/3 (VIO), TI TCAN1051 (silenzioso), SN65HVD230 (3,3 V, più vecchio).
+- Punti aperti: stock e stato di C485807; connettore e protezione di campo; footprint EasyEDA; budget del 5 V; TWAI sul C6 con ESPHome.
+
+## Buck 12 → 5 V (U8 TPS560430XDBVR) — revisione del 2026-10-28: **Proposto / Assumed**
+
+- Requisiti: REQ-EL-001, REQ-EL-002 (picchi), REQ-EL-007. Dimensionamento e tabella delle modifiche: [`schematic/a10_budget_alimentazione.md`](schematic/a10_budget_alimentazione.md) §7.1.
+- Fonte: TI SLVSE22B rev. B (giu. 2018), testo estratto dalle pagine TI dal verificatore, mono-fonte; sezioni 8.4.4, 9.2.2.5–9.2.2.7, 11.1.2 non lette.
+- **Modifiche proposte (da fare nell'editor):** (1) aggiungere **Cout 22 µF / 16 V X7R** sul nodo L1–D4–R23 (a monte di D4); (2) **L1 100 µH → 18 µH** (TI Table 1) o 22 µH, I_sat ≥ 1,6 A, DCR ≲ 0,2 Ω; (3) C24/C21 **≥ 50 V X7R**; (4) C9 100 nF ≥ 16 V; invariati R23 95,3 kΩ / R24 22,1 kΩ, R39 953 kΩ / R40 332 kΩ, D4.
+- **D4 SS14:** nessun datasheet letto; V_F e I_R a 5 V / 100 °C da verificare sul datasheet del costruttore scelto (Vishay 88746 indicato dal verificatore). Rail attesa ≈ 4,7…5,2 V (ipotesi).
+- **Applicato dall'utente il 2026-10-28 (screenshot):** L1 18 µH; C22 22 µF sul nodo a monte di D4. Resta: nessun condensatore a valle di D4 (consigliato 10 µF / 10 V X7R, ipotesi mia); tensione nominale di C22 ≥ 16 V da confermare.
+- P/N di L1, Cout e TVS **da scegliere**; il TVS deve avere V_C ≲ 34–35 V al picco (standoff 17–18 V).
