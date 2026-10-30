@@ -25,7 +25,7 @@ La sensibilità al rail dell'ordine di 1,4× la variazione relativa (4,2 % per �
 
 ## Alternativa valutata: INA219 (misura ratiometrica V_bus / I_shunt) — `ina219_error.py`
 
-Datasheet TI SBOS448G (Rev. G, dic. 2015) letto direttamente (`pdftotext`). Configurazione: GPIO → 1N4148WS → R_exc → Rsh 3,3 Ω → nodo N (IN−) → sender → GND; `Rs = V_bus · Rsh / V_shunt`, indipendente dall'eccitazione. Errore su Rs in % del fondo scala (190 Ω), dai soli limiti di datasheet (offset del bus escluso: valore non leggibile dal grafico):
+Datasheet TI SBOS448G (Rev. G, dic. 2015) letto direttamente (`pdftotext`). Configurazione: GPIO → 1N4148WS → R_exc 300 Ω → Rsh 3,9 Ω (valore finale; i risultati della tabella sono stati rilanciati il 2026-10-28 con 3,9 Ω: B 1,1 %/1,6 % a 25 °C, 1,5 %/2,3 % su −25…85 °C; A 1,3 %/2,1 % e 1,9 %/3,1 %) → nodo N (IN−) → sender → GND; `Rs = V_bus · Rsh / V_shunt`, indipendente dall'eccitazione. Errore su Rs in % del fondo scala (190 Ω), dai soli limiti di datasheet (offset del bus escluso: valore non leggibile dal grafico):
 
 | Grado | Condizione | p95 | Caso peggiore |
 |---|---|---|---|

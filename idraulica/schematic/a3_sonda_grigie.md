@@ -2,6 +2,25 @@
 
 Requisito: REQ-IF-011 (Open). Punto aperto: OPEN-14. **Tutto il dimensionamento poggia su ipotesi Assumed**: nessuna misura sulla sonda reale, nessun dato CBE (il manuale descrive solo una "sonda a viti SS/P", morsetto 13 del DS300).
 
+## Riallineamento alla netlist `Hydronic System.tel` (2026-10-28) — designatori ATTUALI
+
+**I designatori R33…R37, C7, D18, P3 sotto sono quelli vecchi (storico).** Valori e connessioni riletti net per net dalla netlist (nessun P/N nella netlist, solo valori e footprint):
+
+| Funzione | Des. attuale | Valore | Pin / net |
+|---|---|---|---|
+| Rs (eccitazione) | **R2** | 10 kΩ | R2.2 = `WASTE_TANK_CMD`, R2.1 = nodo N |
+| Rpd (reset sicuro) | **R7** | 100 kΩ | R7.2 = `WASTE_TANK_CMD`, R7.1 = GND |
+| Rp (protezione di campo) | **R3** | 10 kΩ | R3.2 = nodo N, R3.1 → P1.1 (elettrodo A) |
+| Rg | **R6** | 27 kΩ | R6.2 = nodo N, R6.1 = GND |
+| ex R37 (ritorno elettrodo B) | **R8** | 2,2 kΩ | P1.2 → R8.2, R8.1 = GND |
+| C1 (filtro) | **C1** | 100 nF | C1.1 = nodo N, C1.2 = GND |
+| D1 (clamp) | **D1** | BAT54S, SOT-23-3 | D1.1 = GND, D1.2 = +3V3, D1.3 = nodo N (corretto: anodo di D1a a massa, catodo di D1b a +3V3, comune sul nodo) |
+| Connettore | **P1** | 2 poli 5,08 mm, `JL500-50002G01` (il vecchio documento cita `JL500-50802G01`: confrontare la sigla) | P1.1 = elettrodo A (via R3), P1.2 = elettrodo B (via R8) |
+| Lettura | **U16.7** | ADS1115 (MSOP-10, ADDR = +3V3 → 0x49) **AIN3** | nodo N = `WASTE_TANK_SENSE` |
+| Eccitazione | **U12.8** | modulo ESP32-C6-Zero, **GP4** | `WASTE_TANK_CMD` |
+
+Esito (2026-10-28): topologia e valori **identici** al progetto documentato; tutti i livelli di §"Livelli calcolati" restano validi (ricalcolati con R2/R3/R6/R8: asciutto 2,41 V, corto 1,51 V, soglia 2,0 V a R_w ≈ 23,5 kΩ, corrente massima 0,18 mA ≤ 0,2 mA). **Cambiamenti rispetto alla rev. precedente del documento (non errori):** (1) la lettura è su **ADS1115 canale A3** (U16, pin 7), non su ADC1 del MCU; (2) `GRY_DRV` è su **GP4** (non GP15); (3) l'ADS1115 ha fondo scala programmabile: **va impostato PGA ±4,096 V** (default del chip ±2,048 V: il livello "asciutto" 2,41 V satura la conversione); il vincolo "≤ 2,45 V" è dell'ADC del MCU e per l'ADS1115 non vale più (limite: ingresso ≤ V_DD + 0,3 V, da datasheet TI, non riletto qui). Con questo ADC si potrebbe aumentare il contrasto (Rg più alta o assente: asciutto fino a 3,3 V): **miglioramento opzionale, non applicato, Assumed**.
+
 ## Ipotesi (tutte Assumed, da chiudere con OPEN-14)
 
 | # | Ipotesi | Se falsa |
@@ -74,7 +93,7 @@ Corrente massima in eccitazione: 0,19 mA. Corrente in guasto 24 V sull'elettrodo
 
 ## Firmware (proposta)
 
-- Ogni 5 s: `GRY_DRV` alto, attesa 5 ms (> 7 τ), lettura ADC1 (11 dB, media di 8 campioni), `GRY_DRV` basso.
+- Ogni 5 s: `GRY_DRV` alto, attesa 5 ms (> 7 τ), lettura dell'**ADS1115 A3** (PGA ±4,096 V), `GRY_DRV` basso. **Attenzione (rev. 2026-10-28):** l'ADS1115 a 128 SPS (default) impiega ≈ 8 ms per conversione, quindi "media di 8 campioni" non entra in un impulso di 10 ms; ESPHome `ads1115` campiona per conto suo, non sincronizzato con l'impulso. Soluzione (Assumed): impulso più lungo (≈ 50 ms, duty 1 %, corrente media ≈ 1,8 µA, nessun problema) con 860 SPS e 4 campioni, oppure lettura singola comandata da script dopo l'attesa.
 - Stati: V < 0,5 V ⇒ **guasto cavo**; 0,5 ≤ V < 2,0 V ⇒ **pieno**; V ≥ 2,0 V ⇒ vuoto. Isteresi ±0,1 V, conferma su 3 letture. Soglie in `substitutions`, tarabili.
 - Pubblicare anche il valore grezzo in HA per tarare la soglia sul pezzo reale.
 
@@ -84,7 +103,7 @@ Corrente massima in eccitazione: 0,19 mA. Corrente in guasto 24 V sull'elettrodo
 2. **Cavo interrotto = "vuoto"**: lo stato "vuoto" non distingue sonda asciutta da filo staccato (non rilevabile con questo schema).
 3. **Sonda sporca/ossidata** (biofilm, calcare) può dare R_w bassa a serbatoio vuoto ⇒ falso "pieno"; l'ossidazione delle viti dà l'errore opposto (testimoniato su forum, fonte debole).
 4. R_w e il comportamento della sonda sono **ipotesi**: nessuna misura finora.
-5. Pin GPIO: **`GRY_DRV` su GP15 del C6-Zero (pin senza pull al reset)**, assegnato il 2026-10-26 in `a8_mappa_pin.md`; la lettura `GRY_SNS` è sull'ADS1115 #2. Su un pin con weak pull-up (GP18…23) R34 100 kΩ darebbe ≈ 2,28 V sul nodo al reset e la sonda sarebbe eccitata in DC per tutto il boot: [verifica](../../hardware/schematic/a8_verifica_stato_reset.md).
+5. Pin GPIO: **`GRY_DRV` su GP4 del C6-Zero (pin senza pull al reset; era GP15 fino al 2026-10-27, ora GP15 è `OUT_PUMP_ENA`)**, vedi `a8_mappa_pin.md` e netlist (U12.8); la lettura `GRY_SNS` è sull'ADS1115 U16 **canale A3** (pin 7). Su un pin con weak pull-up (GP18…23) R34 100 kΩ darebbe ≈ 2,28 V sul nodo al reset e la sonda sarebbe eccitata in DC per tutto il boot: [verifica](../../hardware/schematic/a8_verifica_stato_reset.md).
 
 ## Rilettura dal vivo con il tool EasyEDA (2026-10-17)
 Dalle proprietà dei componenti sul foglio (la connettività non è verificabile via MCP: lo snapshot vede solo 49 pin e 17 fili su 152 componenti):

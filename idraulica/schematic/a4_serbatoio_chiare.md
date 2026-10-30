@@ -1,6 +1,6 @@
 # Schematico A4 — Interfaccia serbatoio acque chiare (livello 0–190 Ω + DS18B20)
 
-Requisiti: REQ-IF-003 (livello, Confirmed), REQ-IF-004 (temperatura, Confirmed; tipo DS18B20 indicato dall'utente il 2026-10-15). Punti aperti: OPEN-05 (scopo), OPEN-15 (misure sul serbatoio reale). Designatori: **non ancora assegnati**, si prendono nell'editor (nomi provvisori `_LVL`, `_TMP`). Pin GPIO: non assegnati (vedi "Risorse MCU").
+Requisiti: REQ-IF-003 (livello, Confirmed), REQ-IF-004 (temperatura, Confirmed; tipo DS18B20 indicato dall'utente il 2026-10-15). Punti aperti: OPEN-05 (scopo), OPEN-15 (misure sul serbatoio reale). Designatori **correnti (netlist `Hydronic System.tel` del 2026-10-28)**: D_drv = **D7**, R_exc = **R22**, Rsh = **R23**, Rpd = **R24**, INA219 = **U4**, connettore sender = **CN4**, connettore DS18B20 = **U10**, pull-up 1-Wire = **R53**; i designatori delle righe storiche sotto (D20/R38/R40/U8/P4, D9/R9/R10/U5/CN2…) sono superati. Pin MCU: `CLEAN_TANK_CMD` = GP5 (U12.9), `ONEWIRE` = GP20, I²C = GP18/GP19 (vedi `a8_mappa_pin.md`).
 
 Due canali indipendenti, due connettori **non scambiabili** (2 poli e 3 poli): un 3 poli non entra nel 2 poli.
 
@@ -49,9 +49,11 @@ Net `CLEAN_TANK_CMD` (= `LVL_EN`). Corrispondenze: D_drv = **D20** (1N4148WS, an
 
 **Rilettura dal vivo con il tool EasyEDA (2026-10-17, dopo le modifiche dell'utente).** Il foglio ora ha 152 componenti (109 al primo controllo). Dalle proprietà dei componenti: **R39 = 100 kΩ** (FOJAN FRC0805F1003TS: corretto rispetto al valore 10 kΩ visto nello screenshot); **C8 = 100 nF** (YAGEO CC0805KRX7R9BB104, nuovo, posizione vicina a U8: probabile bypass di VS, **collegamento non confermabile dal tool**); **P4** con commento "Clean Water Tank"; R38 = FOJAN FRC0805F3000TS 300 Ω 1 %. **Corretto il 2026-10-17: R40 ora è Yageo RT0805BRD073R9L (±0,1 %, ±25 ppm/°C, C136923), riletto dal foglio EasyEDA. Prima era** FOJAN FRC0805F3R90TS, 3,9 Ω ±1 %, ±200 ppm/°C (LCSC C2933436)**, non 0,1 % come da distinta: ±200 ppm/°C su ±35 K sono ±0,7 % di deriva di Rsh, che entra 1:1 nell'errore su Rs (la tolleranza statica ±1 % è assorbita dalla taratura). **P4 è un morsetto a vite da 5,08 mm** (JILN JL500-50802G01, LCSC C709041), non un JST XH: da confermare se voluto. **Limite del tool:** lo snapshot vede solo 49 pin e 17 fili su 152 componenti e segnala *tutti* i pin come non collegati (anche R38/R39): la connettività **non è verificabile via MCP** su questo foglio; resta valida la lettura a mano dallo screenshot (U8: IN+, IN−, A0/A1, VS).
 
-**Rilettura da screenshot del 2026-10-26 (foglio rinumerato dopo la divisione in due schede).** Designatori: D_drv = D9, R_exc = R9, Rsh = R10 (3,9 Ω ±0,1 %), Rpd = R11 (100 kΩ), INA219 = U5 (INA219BIDCNT, SOT-23-8), C1 = 100 nF su VS (bypass presente: punto 1 sopra chiuso), connettore = CN2 "Clean Water Tank". Valori coincidenti con il dimensionamento sopra (nessuna modifica). A0/A1 a GND (0x40, come a8): **lettura da screenshot, da riconfermare sul foglio** (una prima lettura li dava a VS). **Aperto da a8 (non deciso):** con R11 = 100 kΩ il pull-up debole di GP21 al reset porta ≈ 2,3 V sul nodo e 3,5–5,5 mA nel sender durante il boot; con R11 ≤ 4,7 kΩ nessuna corrente (costo ≈ 0,7 mA durante l'impulso da 15 ms, trascurabile). Consigliato 4,7 kΩ, **decisione dell'utente**.
+**Rilettura da screenshot del 2026-10-26 (foglio rinumerato dopo la divisione in due schede).** Designatori: D_drv = D9, R_exc = R9, Rsh = R10 (3,9 Ω ±0,1 %), Rpd = R11 (100 kΩ), INA219 = U5 (INA219BIDCNT, SOT-23-8), C1 = 100 nF su VS (bypass presente: punto 1 sopra chiuso), connettore = CN2 "Clean Water Tank". Valori coincidenti con il dimensionamento sopra (nessuna modifica). A0/A1 a GND (0x40, come a8): **lettura da screenshot, da riconfermare sul foglio** (una prima lettura li dava a VS). **Chiuso (a8 rev. 2026-10-26 (2)):** `CLEAN_TANK_CMD` è passato da GP21 a GP5 (pin senza pull al reset): con Rpd = 100 kΩ nessuna corrente nel sender al boot, il compromesso su Rpd non serve più.
 
 **Connettore corretto (rilettura del 2026-10-17).** Il morsetto P4 non c'è più: ora è **CN3 = JST B2B-XH-A(LF)(SN)**, 2 poli, passo **2,50 mm** (LCSC C158012), nome "Clean Water Tank". Nota: il JST XH vero è a 2,50 mm; se il controconnettore sul cavo è un clone "XH2.54" l'accoppiamento funziona in pratica ma il passo non coincide (H7). **Il connettore a 3 poli per il DS18B20 e il suo circuito non risultano ancora disegnati** (la ricerca "XH" trova solo CN3).
+
+**Verifica sulla netlist `Hydronic System.tel` (2026-10-28).** Net per net: `$5N14` = R22.2, R23.1, **U4.1 (IN+)**; `$5N13` = R23.2, **U4.2 (IN−)**, CN4.1 (sender); `CLEAN_TANK_CMD` = D7.2, R24.2, U12.9 (GP5); D7.1 – R22.1; U4.3 (GND) e U4.7/U4.8 (A0, A1) a massa → **indirizzo 0x40**; U4.4 (VS) a +3V3; U4.5 SCL, U4.6 SDA sul bus comune con pull-up R55/R54 2,2 kΩ a 3V3; CN4.2 a massa. Valori: R22 300 Ω, R23 3,9 Ω, R24 100 kΩ, tutti 0805: **coincidono con il progetto**. U4 è SOT-23-8 (L2.9 W1.6 P0.65), cioè il package DCN dell'INA219BIDCNT, pinout 1 IN+, 2 IN−, 3 GND, 4 VS, 5 SCL, 6 SDA, 7 A0, 8 A1: **coerente**; la distinta sotto (INA219BIDR, SOIC-8) era superata, ora corretta. Polarità di D7: nella netlist non è esplicita; per analogia con D8 (ricircolo di K3, pin 1 sul +12 V) il pin 1 è il catodo, quindi catodo su R22 e anodo sul GPIO: **corretta, da riconfermare sul simbolo**. La netlist non dice quale dei C a 100 nF sia il bypass di VS: verificare in layout che ce ne sia uno entro pochi mm da U4.3/U4.4. Netlist senza part number: servono P/N di U4 (INA219BIDCNT, LCSC da verificare), R23 (Yageo RT0805BRD073R9L ±0,1 %: la netlist riporta solo \"3.9Ω\", la tolleranza/tempco va letta sul foglio) e D7. Pad `LVL_EN` ora su ESP32-C6 (non S3): Vexc 2,2…2,9 V e drive_strength sono ipotesi dell'S3 (datasheet S3 v2.2), da rivedere sul datasheet ESP32-C6.
 
 ### Dimensionamento (R_exc = 300 Ω, Rsh = 3,9 Ω)
 Eccitazione efficace Vexc = 3,3 V − caduta del GPIO − V_F di D_drv: **2,2…2,9 V, nominale 2,5 V** (ipotesi, non misurata). Vincolo principale: V_shunt ≤ 40 mV (PGA /1, fondo scala ±40 mV, **datasheet Tab. 7.5**), con Rs = 0 e Vexc massima.
@@ -82,8 +84,10 @@ Su Rs, in % del fondo scala (190 Ω), senza taratura:
 
 | Grado | 25 °C, p95 / peggiore | −25…85 °C, p95 / peggiore |
 |---|---|---|
-| A | 1,4 % / 2,2 % | 1,9 % / 3,2 % |
-| **B (consigliato)** | **1,1 % / 1,7 %** | **1,5 % / 2,4 %** |
+| A | 1,3 % / 2,1 % | 1,9 % / 3,1 % |
+| **B (consigliato)** | **1,1 % / 1,6 %** | **1,5 % / 2,3 %** |
+
+(Rilanciato il 2026-10-28 con R22 = 300 Ω, R23 = 3,9 Ω della netlist: lo script usava ancora Rsh = 3,3 Ω; differenza ≤ 0,1 punto, conclusioni invariate.)
 
 Con taratura a 3 punti resta la sola deriva termica. **Non incluso:** l'offset dell'ADC del bus (Fig. 5 del datasheet, valore non leggibile dal testo estratto): si cancella con il punto "0 Ω" della taratura, rimane solo la sua deriva.
 
@@ -111,11 +115,16 @@ J_TMP.3 (GND) ── GND
 - Il bypass 100 nF va sul connettore, lato scheda.
 - Corrente del sensore ≈ 1,5 mA max (**in verifica**), trascurabile sul 3V3.
 
+**Verifica sulla netlist (2026-10-28) — la sezione B sopra descrive il progetto originale; l'implementazione è più semplice e DIVERGE:**
+- `ONEWIRE` = R53.1 (4,7 kΩ verso 3V3, R53.2) + U10.2 (DQ) + U12.12 (GPIO), **tutti sullo stesso nodo**: il pull-up è lato MCU e il GPIO è collegato **direttamente** al connettore. **Non ci sono Rf 1 kΩ (2512) né i clamp BAT54S né il bypass 100 nF su U10** (nella netlist nessun componente sul nodo se non R53). VDD = U10.3 diretto a 3V3 (come deciso 2026-10-15), GND = U10.1.
+- Funzionalmente è corretto e migliore per il segnale (senza Rf il livello basso è il V_OL del GPIO, non 0,58 V). Perde però la protezione di campo prevista dalla convenzione (resistore serie + clamp, 24 V di fault): un guasto > 3,6 V sul filo DQ va dritto al GPIO e, attraverso il diodo ESD del pad, sul 3V3. Il rischio è dello stesso tipo di quello già accettato per VDD, **ma per DQ non esiste una decisione dell'utente**: riportato come difetto/domanda, non riallineato.
+- Il bypass 100 nF sul connettore (prima "lato scheda") non è identificabile nella netlist; il pull-up R53 e i condensatori del 3V3 vicini fanno comunque da disaccoppiamento.
+
 ## Connettori
 | Rif. | Poli | Piedinatura |
 |---|---|---|
-| J_LVL | JST XH 2 poli | 1 = segnale sender, 2 = ritorno (GND) |
-| J_TMP | JST XH 3 poli | 1 = VDD (3V3), 2 = DQ, 3 = GND |
+| J_LVL (= **CN4**) | JST XH 2 poli (B2B-XH-A) | 1 = segnale sender (nodo IN−), 2 = ritorno (GND) |
+| J_TMP (= **U10**) | 3 poli passo 2,50 mm (CONN-TH_3P-P2.50_A2501WV2-3P) | **netlist 2026-10-28: 1 = GND, 2 = DQ (ONEWIRE), 3 = VDD (3V3)** — ordine invertito rispetto al progetto originale (1 = VDD, 3 = GND); il cablaggio verso il DS18B20 deve seguire la netlist |
 
 Footprint, orientamento (verticale/90°) e codici LCSC: da decidere nell'editor (H7).
 
@@ -129,10 +138,10 @@ Footprint, orientamento (verticale/90°) e codici LCSC: da decidere nell'editor 
 ## Distinta (tutto **Proposto**)
 | Funzione | Valore | Package | Stato verifica |
 |---|---|---|---|
-| U_LVL | TI **INA219BIDR** (grado B; riserva INA219AIDR) | SOIC-8 | datasheet SBOS448G Rev. G letto direttamente; LCSC C2155799 (B, ~100 pz, fonte debole) / C138706 (A); ciclo di vita contraddittorio fra fonti, da confermare sul sito TI |
+| U_LVL (= **U4**) | TI **INA219BIDCNT** (grado B; riserva INA219AIDR) — il foglio usa il DCN; INA219BIDR era il candidato originale | SOT-23-8 (DCN) nel foglio (SOIC-8 per il BIDR) | datasheet SBOS448G Rev. G letto direttamente; LCSC C2155799 (B, ~100 pz, fonte debole) / C138706 (A); ciclo di vita contraddittorio fra fonti, da confermare sul sito TI |
 | D_drv | 1N4148WS | SOD-323 | già nel registro (verificato 2026-10-05, V_R 75 V) |
 | R_exc | 300 Ω 1 % | 0805 | calcolo (27 mW) |
-| Rsh (R40) | **Yageo RT0805BRD073R9L**, 3,9 Ω ±0,1 %, ±25 ppm/°C, film sottile (LCSC **C136923**) | 0805 | scelto dall'utente il 2026-10-17; dati dalla pagina LCSC e dal foglio EasyEDA (non dal datasheet): 11.490 pz, 0,054 USD da 10 pz; calcolo 0,36 mW |
+| Rsh (R23) | **Yageo RT0805BRD073R9L**, 3,9 Ω ±0,1 %, ±25 ppm/°C, film sottile (LCSC **C136923**) | 0805 | scelto dall'utente il 2026-10-17; dati dalla pagina LCSC e dal foglio EasyEDA (non dal datasheet): 11.490 pz, 0,054 USD da 10 pz; calcolo 0,36 mW |
 | Rpd | 100 kΩ | 0805 | stato sicuro su LVL_EN |
 | C VS | 100 nF | 0603/0805 | consigliato dal datasheet |
 | Rpu 1-Wire | 4,7 kΩ | 0805 | datasheet DS18B20 in verifica |

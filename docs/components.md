@@ -49,6 +49,7 @@ Sei `datasheet-verifier` sui componenti dello stadio pistone e dell'ingresso A1.
 **Base:** netlist e valori dell'ultima lettura live (R7 5 mΩ, C2/C3 corretti, D8 corretto), più l'ispezione del backup `caravantic_2026-10-15-00-35.epro2` (precedente alle ultime correzioni). **EasyEDA non era connesso**: non è stato possibile rileggere lo schematico live. Dati dei componenti da datasheet già letti o da fonti deboli dichiarate sopra. Condizioni: V_linea 10–14,4 V (nominale 12 V), −10…+60 °C, soglia di lavoro 7,0 A (Confirmed), stallo 10 A solo come guasto (Assumed).
 
 ### Stadio pistone — verifica nominale
+> **Designatori superati (netlist 2026-10-28):** K1→K3, Q1→Q4, Q2→Q5, U3→U7, U4→U6, R7→R36, D5→D8, D8→D9, D6→D10, D7→D11, P1/P2→P5/P4 ecc. Tabella di corrispondenza e rilettura in [`idraulica/components.md`](../idraulica/components.md), sezione "A2 pistone — rilettura della netlist". I valori sotto restano validi.
 
 | Blocco | Calcolo nominale | Limite | Utilizzo | Esito |
 |---|---|---|---|---|

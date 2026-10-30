@@ -44,7 +44,7 @@ Dal 12 V: ≈ 5 V × 0,155 A / 0,85 / 12,5 V ≈ 75 mA in ascolto continuo (η 0
 
 ## 4. Carichi a 12 V di logica (non a valle del 5 V)
 
-Bobine dei relè (IM06 della telecamera ≈ 15 mA; relè del pistone ST8N-2C-12S ≈ 133 mA in "avanti", da `components.md`) e LED degli opto-pilota sono su +12 V e non vanno nel budget del convertitore.
+Bobine dei relè (IM06 della telecamera ≈ 15 mA; relè del pistone K3 RTE24012, 360 Ω ≈ 33 mA a 12 V, da `components.md`; ST8N-2C-12S superato) e LED degli opto-pilota sono su +12 V e non vanno nel budget del convertitore.
 
 ## 5. Il 5 V serve solo per gli INA180?
 
@@ -55,7 +55,7 @@ INA180 a 3,3 V invece che a 5 V (range 2,7–5,5 V):
 | Voce | Esito a V_S = 3,3 V |
 |---|---|
 | Offset max | 150 µV + PSRR 40 µV/V × 1,7 V = **≈ 218 µV** (calcolo mio) |
-| Offset in corrente | pompa (5 mΩ) ≈ 44 mA; pistone (3 mΩ) ≈ 73 mA; valvola (18 mΩ) ≈ 12 mA: tolti dalla calibrazione di zero; resta la deriva (1 µV/°C) |
+| Offset in corrente | pompa (5 mΩ) ≈ 44 mA; pistone (R36 5 mΩ) ≈ 30 mA; valvola (18 mΩ) ≈ 12 mA: tolti dalla calibrazione di zero; resta la deriva (1 µV/°C) |
 | Swing lineare | fino a V_S − 0,5 = 2,8 V (nominale), 2,64 V con 3V3 a −5 %: sopra il fondo scala ADC di 2,45 V, con margine ≈ 0,2…0,35 V |
 | Guadagno | garantito (±1 %) solo a 5 V; a 3,3 V **non garantito**: calibrazione a fondo scala (già prevista, EL-011) |
 | Letture sotto 30–50 mA (secco della pompa) | già inaffidabili a 5 V; peggiorano |
@@ -130,3 +130,78 @@ Altri dati (TI, §7.3, §7.5, §7.7): I_OUT 0,6 A continui; limite di picco high
 - Modo di funzionamento Zigbee (router vs end device) e OPEN-08 (board sempre alimentata?): decidono il consumo a riposo.
 - Quale ADC legge `IN_PUMP_SENSE`/`IN_*_SENSE` (a8: ADS1115 #2): il fondo scala dell'ADC cambia il margine di swing a 3,3 V.
 - Efficienza del TPS560430X a 12 V / 5 V: dalla curva del datasheet (η = 0,85 è un'ipotesi).
+
+## 9. Rilettura della netlist `Hydronic System.tel` (2026-10-28): designatori nuovi e budget ricalcolato — **Proposto / Assumed**
+
+**Corrispondenza dei designatori (buck):** U8 → **U17** (TPS560430X, SOT-23-6: 1 CB, 2 GND, 3 FB, 4 EN, 5 VIN, 6 SW); L1 18 µH = **L1**; D4 (SS14) → **D17** (SMA, catodo sulla rete `+5V`); R23 95,3 kΩ / R24 22,1 kΩ → **R58 / R60** (R58 da SW-node a FB, R60 da FB a GND); R39 953 kΩ / R40 332 kΩ → **R57 / R59** (R57 da +12V a EN, R59 da EN a GND); C22 22 µF (Cout a monte) → **C24**; C24 4,7 µF (ingresso) → **C22**; C21 100 nF (ingresso) → **C23**; C9 100 nF (boot) → **C21**; **C25 22 µF nuovo** a valle di D17 (chiude lo scostamento del §7.1: era consigliato 10 µF). Test point: TP7 su `+5V`, TP2 su `+3V3`. Il 3V3 è l'uscita dell'LDO del modulo (U12.3, nessun regolatore sulla scheda, come deciso). I part number e le tensioni nominali dei condensatori **non sono nella netlist** (solo footprint 0805 e valore).
+
+**Verifica del partitore dalle reti reali:** FB ($12N78) = R58.1 + R60.2 + U17.3; R58.2 sul nodo L1–D17–C24; R60.1 a GND ⇒ V_nodo = 1,000 × (1 + 95,3/22,1) = **5,312 V** nominale; **5,15…5,48 V** con V_REF ±1,5 % e resistori 1 % (calcolo mio su V_REF di TI SLVSE22B, già nel §7.1). Rail `+5V` = nodo − V_F(D17) ≈ **4,7…5,1 V** (V_F 0,30…0,47 V a 0,05…0,5 A, SS14 **non verificato**). EN ($12N82) = R57.1 + R59.2 + U17.4: V_EN = 0,2584 × V_IN: salita a V_IN ≈ 4,3…5,3 V (tip. 4,8), a 12 V 3,1 V, a 16 V 4,1 V, a 36 V 9,3 V (limite assoluto di EN ancora da leggere sul PDF, §7.1). Ondulazione dell'induttore (L = 18 µH, 1,1 MHz): 171 mA a 14,6 V, 229 mA a 36 V; ondulazione di tensione in uscita ≈ ΔI/(8·f·C) ≈ 2 mV con C_eff ≈ 10 µF (22 µF 0805 ha forte perdita con il bias a 5,3 V: **verificare C_eff sulla curva del costruttore, minimo TI ≈ 8,3 µF**). Esito: l'implementazione **risolve** i punti 1, 2 e lo scostamento di §7.1 (Cout a monte, 18 µH, C25 a valle).
+
+**Carichi del 5 V, ricalcolati (GPS ora sul 5 V da U9.1; TCAN1042HV sul 5 V; INA180 U3/U7/U8 sul 5 V):**
+
+| Carico | Tipico (modem-sleep / Zigbee in ascolto) | Picco |
+|---|---|---|
+| Modulo U12 (C6 + 3V3: LSM6DSOX 0,55 mA, MMC5983MA ≈ 0,5 mA, INA219 ≤ 1 mA, ADS1115 ≈ 0,15…0,25 mA (TI Fig. 5-2), PCA9536 µA, DS18B20 ≤ 1,5 mA, 2 pull-up opto 12 kΩ ≈ 0,55 mA, LVL_EN 8 mA/10 ms) | ≈ 32 / ≈ 104 mA | **≈ 366 mA** (Wi-Fi TX 354 mA) |
+| GPS GY-NEO6MV2 (chip 47 mA acquisizione, 67 mA picco, + LED/LDO del modulo ≈ 10 mA, stima mia) | ≈ 50 mA | ≈ 80 mA |
+| TCAN1042HV, VCC: 1,5…2,5 mA recessivo, 40…70 mA dominante su 60 Ω (180 mA max in guasto), duty del bus non noto | ≈ 3 mA (bus quasi fermo) | 70 mA |
+| 3 × INA180 (300 µA max) | ≤ 1 mA | ≤ 1 mA |
+| **Totale +5V** | **≈ 86 / ≈ 160 mA** | **≈ 0,52 A** |
+
+Contro i 600 mA continui del TPS560430X: margine al picco **≈ 14 %** (prima 27 % con 0,44 A) solo nel caso estremo "Wi-Fi TX + GPS in acquisizione + CAN dominante" in coincidenza; in guasto del bus (180 mA) si arriva a ≈ 0,63 A (oltre i 600 mA per millisecondi, assorbito da C24/C25, picco del TPS 0,8…1,4 A). Dal 12 V (η 0,85, V_IN 12,5 V, ipotesi): **≈ 40 / ≈ 80 mA**, picco ≈ 260 mA. Perdite al picco: buck ≈ 0,41 W, D17 ≈ 0,47 V × 0,52 A ≈ 0,24 W (SMA ok), LDO del modulo (4,8 − 3,3) V × 0,37 A ≈ **0,55 W** (SOT-23-5, datasheet ME6217 ancora non letto: nel §2 era 0,75 W con il GPS sul 3V3, ora scende).
+
+**Margine sul VCC del transceiver:** TCAN1042HV vuole VCC ≥ **4,5 V** (components.md, U_CAN). Caso peggiore: nodo 5,15 V − V_F(D17) ≈ 0,5 V = **≈ 4,65 V**, margine ≈ 0,15 V prima di ondulazione e cadute di pista: **stretto**. Da misurare su TP7 durante una trasmissione CAN con Wi-Fi attivo; se serve, alzare R58 da 95,3 kΩ a ≈ 100 kΩ (nodo 5,52 V nominale, 5,37…5,69 V; rail 5,0…5,4 V, entro i 5,5 V dell'INA180 e il limite ME6217 da wiki, da confermare). Non modificato.
+
+**Caso USB senza 12 V:** D17 blocca il rientro (verso del diodo letto dalla netlist: catodo U17-lato-rete `+5V`, anodo sul nodo dell'induttore) e EN resta a 0 V: problema del §7 risolto come previsto.
+
+**Assenza della catena d'ingresso (difetto, gravità alta):** nella netlist `+12V` è collegato direttamente al connettore P2 (P2.1) senza PTC/fusibile, MOSFET ideal-diode, TVS né filtro EMI: REQ-EL-001/EL-002 non sono realizzati sulla scheda (inversione di polarità, 16 V continui, V_C < 38 V del TPS560430X). Se la protezione è prevista fuori scheda (fusibile/TVS esterni) va dichiarato; altrimenti va aggiunta prima di C22/C23/R57.
+
+## 10. Protezione dell'alimentazione principale e di Vmot — solo logica (2026-10-30) — **Proposto / Assumed**
+
+Requisito: REQ-EL-014. **Perimetro (Confirmed, utente 2026-10-30):** si protegge la logica; i carichi no, li protegge il firmware (nessuna attuazione senza tensione letta). Schema letto dalla netlist `Hydronic System.tel` (§9). Schematico non modificabile da qui: sotto, le modifiche da fare in EasyEDA.
+
+### 10.1 Cosa è logica e cosa è carico (dalla netlist)
+
+| Rete | Pin | Natura |
+|---|---|---|
+| **`+12V_IN`** (grezza, nuova) | P2.1, P3.1 (pompa +), D3.1 (ricircolo pompa), R11.2 con LED2 (indicatore pompa, **lasciato sulla rete grezza**, utente 2026-10-30), K1.3, K2.3 (comuni dei contatti ausiliari) | carichi / ingresso |
+| **`+12V`** (logica, a valle della protezione) | U17.5 con C22 e C23, R57 (EN), K1.1 e K2.1 (bobine) con D2.1, D4.1, R4.2, R12.2 (LED), U2.4 (collettore del TLP293 di gate pompa), CN2.2 (alimentazione switch di enabling) | logica |
+| **`Vmot`** (da collegare a P4.1) | sorgenti Q6/Q8, K3.14/K3.22, D9, D13/D16 (carichi); R37/R44 e D12/D14 (riferimento V_GS dei P-FET); R26 (sense `SIG_ACT_RAIL`); **bobina di K3 con D8 (`$2N11` = P4.1) e collettore di U6 (U6.4)**: logica che **resta su Vmot per scelta dell'utente (2026-10-30)** | carichi / sense / logica non protetta |
+
+Difetto già noto, da chiudere insieme: **`Vmot` oggi non ha sorgente** (P4.1 sta su `$2N11`, separata). Serve l'etichetta `Vmot` sulla rete di P4.1 (ingresso del rail attuatori, da confermare); K3 e U6.4 restano sulla stessa rete (la bobina segue la presenza di Vmot).
+
+### 10.2 12 V principale
+
+```
+P2.1 ──┬──────────────► +12V_IN: pompa (P3.1, D3), contatti K1.3/K2.3   (nessuna protezione sulla scheda)
+       └─[PTC]─[SS14]─┬► +12V (logica) ──► U17 (buck), bobine K1/K2, LED, U2.4, CN2.2
+                      └─[TVS SMBJ18A] verso GND
+```
+
+- **Ordine (vincolante):** PTC → Schottky → TVS. Il TVS è a valle, così la resistenza serie di PTC + diodo limita la corrente che deve assorbire (stessa logica della catena rev. 1, `old/…/01-power-supply.md` §1.3, ma solo sul ramo logico).
+- **Perché uno Schottky e non il P-MOSFET ideal-diode della rev. 1:** la rev. 1 lo sceglieva sopra 2 A; qui la logica assorbe ≈ 0,3 A (buck ≈ 0,26 A al picco §9, bobine 2 × ≈ 9 mA, LED, LED dell'opto di enabling ≈ 10 mA), la caduta di ≈ 0,5 V costa ≈ 0,18 W e si risparmiano gate, zener e resistori. Stesso SS14 di D17 (una sola riga di BOM).
+- **PTC: Littelfuse 1812L075/24DR (LCSC C207065), Proposto** — datasheet letto (PolySwitch 1812L, rev. 01/10/23, copia ospitata dal CERN; il sito Littelfuse dà 403): I_hold 0,75 A (20 °C), I_trip 1,50 A, V_max 24 V, I_max 100 A, R_min 0,110 Ω, R_1max 0,290 Ω, tempo di intervento 0,20 s max a 8 A. **I_hold a 60 °C ≈ 0,56 A** (tabella di derating: l'estrazione del testo ha le colonne sfalsate, riga attribuita per coerenza con la 1812L075; a 85 °C ≈ 0,36 A, a 70 °C ≈ 0,47 A) ≥ 0,35 A di progetto. Serve anche a proteggere le piste se il TVS va in corto: il fusibile esterno è dimensionato per la pompa. Alternativa LCSC non verificata: Ruilon SMD1812P075TF/24 (C12557; 0,75 A / 1,5 A / 24 V / 30 A, R 90 mΩ, R_1max 450 mΩ da pagina LCSC; PDF non scaricabile).
+- **Caduta serie:** PTC ≤ 0,10 V (R_1max 0,29 Ω × 0,35 A) + SS14 ≤ 0,5 V (limite a 1 A, vedi fonti) ⇒ la logica vede ≥ ≈ 11,4 V con ingresso a 12 V. Bobine G6K-2F (pull-in 75 % ≈ 9 V, **datasheet della variante Y non letto**) e buck: compatibili. Gate pompa: ≈ 10,5 V ≥ 9 V (EL-010); a 16 V il gate resta clampato a 12 V da D5.
+- **Clamp ai capi del buck:** V_C max 29,2 V a 20,6 A (Littelfuse) ⇒ margine 6,8 V sui 36 V operativi, 8,8 V sui 38 V assoluti. Con il PTC scelto la resistenza serie è bassa (0,11…0,29 Ω più la resistenza dinamica dello SS14, non da datasheet): per un picco di 38 V con **sorgente ideale** la corrente nel TVS può superare I_PP (stima ≈ 20…30 A, mia) e V_C salire a ≈ 30…32 V, ancora sotto i 36 V del buck; con una linea reale (≥ 0,5 Ω) resta sotto 20 A. **Resistore da 1 Ω in serie escluso per scelta dell'utente (2026-10-30)**, rischio accettato. Su una sovratensione prolungata il PTC apre prima che il TVS si scaldi.
+- **Inversione −16 V:** lo SS14 blocca (V_RRM 40 V); il TVS è dopo il diodo e non vede l'inversione. Le correnti inverse della pompa (corpo di Q2) e dei contatti ausiliari restano sul fusibile esterno: **carichi non protetti per scelta**.
+- **USB senza 12 V:** il diodo blocca il rientro dal 5 V come già D17 (§7).
+- **Stato OFF:** nessun ramo nuovo permanente oltre a R57/R59 (≈ 11 µA a 14,6 V, già in §9).
+
+### 10.3 Vmot — nessuna protezione (decisione utente 2026-10-30)
+
+Nessun TVS, PTC o diodo su Vmot. **Decisione dell'utente: bobina di K3 (con D8) e collettore di U6 restano su Vmot**, anche se sono logica, quindi non sono protette. *Rischi residui accettati:* sovratensione e inversione su Vmot danneggiano i carichi (D9, D13, D16, corpo dei P-FET) e anche la bobina di K3 / D8 (in inversione D8 e il corpo di Q4 chiudono un corto verso GND) e U6 (BV_ECO del fototransistor 7 V circa, **dato non riletto**); il fusibile a monte apre. Il LED di U5 sotto inversione (12 V / 1 kΩ ≈ 12 mA contro V_R 5 V) è coperto dal diodo antiparallelo già proposto su U1/U5 (domanda 7).
+
+### 10.4 Modifiche da fare in EasyEDA
+
+1. Nuova rete `+12V_IN`: P2.1, P3.1, D3.1, R11.2, K1.3, K2.3. **Tutti gli altri pin oggi su `+12V` restano su `+12V` (logica).**
+2. Inserire fra `+12V_IN` e `+12V`: PTC → SS14 (anodo lato `+12V_IN`) ; TVS SMBJ18A (catodo su `+12V`, anodo a GND) subito prima di C22/C23/U17.5.
+3. Etichetta `Vmot` sulla rete di P4.1 (nessun TVS; K3 e U6.4 restano dove sono).
+4. Verificare sul simbolo il pin 1 dello SMBJ (catodo) e il verso dello SS14. Un solo TVS sulla scheda.
+
+### 10.5 Fonti e stato dei dati
+
+TVS SMBJ18A, **due fonti indipendenti dei costruttori, lette direttamente dai PDF** il 2026-10-30: Littelfuse SMBJ (rev. 06/03/20) e Vishay SMBJ5.0A–188A (doc. 88392, rev. 09-Jan-2024): V_WM 18 V; V_BR 20,0…22,1 V a 1 mA; I_R ≤ 1 µA a 18 V; I_PP 20,6 A (Littelfuse) / 20,5 A (Vishay); **V_C 29,2 V a 20,6 A solo da Littelfuse** (la tabella Vishay estratta ha le righe interlacciate: non attribuito con certezza); P_PPM 600 W; V_F < 3,5 V a 50 A, I_FSM 100 A (8,3 ms), R_θJA 100 °C/W (Littelfuse). I dati di **temperatura di I_R** e il derating non sono stati letti. SS14, Vishay SS12–SS16 (doc. 88746, rev. 23-Apr-2020), **mono-fonte**: V_RRM 40 V, I_F(AV) 1 A, V_F max 0,50 V a 1 A (25 °C; nessun valore a 0,3 A), I_R 0,2 mA (25 °C) e 6 mA (100 °C) alla tensione nominale, I_FSM 40 A, R_θJA 88 °C/W su pad da 5 × 5 mm. Disponibilità LCSC e ciclo di vita **non verificati**.
+
+### 10.6 Aperto
+
+- **Lettura del 12 V principale:** la logica sta dietro il diodo, quindi è accesa solo se il 12 V c'è (salvo USB da banco). Pompa e relè ausiliari non hanno una lettura dedicata del `+12V_IN`; i 4 canali dell'ADS1115 e i 4 I/O del PCA9536 sono occupati. Il rischio è la diagnosi errata (corrente zero scambiata per "a secco"), non un danno. Da decidere se serve una lettura (partitore su un GPIO libero o canale dedicato).
+- Dati di temperatura di I_R del TVS; stock LCSC di SMBJ18A e SS14 (C207065 del PTC: 1 930 pezzi da un risultato di ricerca, non verificato sulla pagina); resistore da 1 Ω in serie **escluso** (utente 2026-10-30): con sorgente ideale a 38 V la corrente nel TVS può superare I_PP, rischio accettato.

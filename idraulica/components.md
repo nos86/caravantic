@@ -12,7 +12,7 @@
 - Alternative: INA180A3 con shunt 2 mΩ per il pistone: scartato, offset 75 mA contro risoluzione richiesta di 100 mA, margine inferiore. INA181 (bidirezionale): non serve, la misura è unidirezionale sul ritorno di massa.
 - Rischi / note:
   - ⚠️ **Valori garantiti a V_S = 5 V, non a 3,3 V** (alimentazione dal rail 3,3 V dell'ESP32-S3). Offset, guadagno e swing a 3,3 V sono **Assumed**: da verificare al banco.
-  - ⚠️ **Sotto 0,5 V di uscita l'errore di guadagno non è garantito.** Valvola: 0,5 V corrispondono a circa 0,55 A; pistone: a circa 3,3 A. Sotto queste correnti vale solo l'offset: serve calibrazione dello zero in firmware.
+  - ⚠️ **Sotto 0,5 V di uscita l'errore di guadagno non è garantito.** Valvola: 0,5 V corrispondono a circa 0,55 A con 18 mΩ, **0,67 A con i 15 mΩ della netlist 2026-10-28**; pistone: a circa 3,3 A. Sotto queste correnti vale solo l'offset: serve calibrazione dello zero in firmware.
   - Limiti dell'ADC dell'ESP32-S3 (non linearità agli estremi, rumore) non considerati qui: la risoluzione calcolata è del chip di misura, non dell'intera catena.
   - Errore complessivo a fondo scala, solo da amplificatore (1 %) e shunt (1 % se 1 %): circa 2 %. Valvola ±50 mA, pistone ±240 mA.
   - ⚠️ **Pinout A/B (suffisso B = pinout alternativo):** ordinare INA180A2IDBVT e controllare il pin-out sul PDF (§6) prima del layout.
@@ -20,8 +20,8 @@
   - Tempo di assestamento non verificato: il filtro in uscita non deve mangiarsi i 200 ms di rilevazione battuta (da congelare).
   - Alimentare dietro il load-switch dei periferici, come in rev. 1.
 
-## R-SH1 (shunt valvola) — 18 mΩ, 1206
-- Requisiti: REQ-EL-003. Stato: **Proposto, P/N da scegliere.** Dissipa 0,11 W a 2,5 A. Collegamento Kelvin a 4 terminali o piste di sense separate; tolleranza 1 % o migliore.
+## R-SH1 (shunt valvola) — ~~18 mΩ, 1206~~ → **3 × 5 mΩ 2512 in serie = 15 mΩ (R45, R47, R50; netlist 2026-10-28)**
+- Requisiti: REQ-EL-003. Stato: **Proposto, P/N da scegliere.** Dissipa 0,094 W totali a 2,5 A (31 mW per resistore) con 15 mΩ; sensibilità 0,75 V/A con G 50 (1,875 V a 2,5 A). Modifica dello schematico rispetto a 18 mΩ accettata (stesso stato Proposto, nessuna promozione): permette di usare lo stesso 5 mΩ 2512 di pompa e motore lineare e rientra nel f.s. ±2,048 V dell'ADS1115. Collegamento Kelvin a 4 terminali o piste di sense separate; tolleranza 1 % o migliore.
 
 ## R-SH2 (shunt pistone) — 3 mΩ, 2512
 - Requisiti: REQ-EL-004. Stato: **Proposto, P/N da scegliere.** Dissipa 0,43 W a 12 A, 0,30 W a 10 A: verificare potenza nominale e derating a +60 °C sul datasheet del P/N scelto (non fatto). Kelvin obbligatorio: a 12 A la caduta in massa è 36 mV.
@@ -304,6 +304,51 @@ L'idea dell'utente è un **DPDT a relè unico (una sola bobina) + MOSFET**: con 
 - **Tenuta del ramo di potenza a 7 A:** K1 8 A (margine 14 %); Q2 clone VBsemi T_J circa 99 °C a 60 °C ambiente (0,78 W); R7 0,245 W; D8 e K1 come da validazione precedente. Fusibile esterno (decisione dell'utente): dimensionato ≥ 10 A ritardato per non scattare sullo spunto, ≤ 15 A (piste e connettore); piste e connettori per 7 A continui e 10 A di guasto.
 - **Verdetto:** ramo di potenza e catena di misura **validati per soglia 7 A**. **Aperti:** pull-in della bobina di K1 con batteria a 10 V e +60 °C (margine nullo, K1 invariato per scelta dell'utente), MPN di R7, designatore C2 duplicato, prova in ingresso dei cloni, spunto del motore (blanking).
 
+### A2 pistone — rilettura della netlist `Hydronic System.tel` (2026-10-28): nuovi designatori e verifica
+Fonte: netlist Telesis esportata dall'utente (EasyEDA non raggiungibile; **nessun part number nella netlist**, solo footprint/valori). **Da qui in poi i designatori delle sezioni A2 pistone sopra (K1, Q1, Q2, U3, U4, R5…R13, C1…C3, D5…D8, P1/P2) sono superati**: attenzione, K1/K2/Q1/Q2/U… sono ora riusati per altre funzioni (K1 = relè generico G6K, Q2 = MOSFET pompa, U1…U6 = opto di altri stadi).
+
+| Funzione | Designatore vecchio | Designatore nuovo | Valore/footprint (netlist) |
+|---|---|---|---|
+| Inversione di marcia (W3, bobina unica) | K1 | **K3** | RTE2XX (TH), P/N da confermare = RTE24012 |
+| Pilota bobina | Q1 | **Q4** | SOT-23 (BSS138 luJing), G=1 S=2 D=3 |
+| R serie GPIO DIR / pull-down gate Q4 | R6 / R5 | **R28 / R29** | 1 kΩ / 47 kΩ |
+| Ricircolo bobina | D5 | **D8** | SOD-323 (K=pin 1 su rail bobina, A=pin 2 su drain Q4) |
+| MOSFET low-side | Q2 | **Q5** | TO-252-2, G=1 D=2 S=3 (NCE6050KA, vedi sotto) |
+| Opto-pilota gate | U4 | **U6** | SOP-4 (TLP293) |
+| R LED opto / R serie gate / pull-down gate | R9 / R10 / R8 | **R30 / R31 / R32** | 1 kΩ / 1 kΩ / 47 kΩ |
+| Zener gate-source 12 V | D6 | **D10** | SOD-323 (K=pin 1 sul gate) |
+| Ricircolo motore | D8 | **D9** | SMA (K=pin 1 su `Vmot`, A=pin 2 su GND_SW) |
+| Shunt | R7 | **R36** | R2512 5 mΩ |
+| Amplificatore di shunt | U3 | **U7** | SOT-23-5 (INA180A2, pinout A: 1 OUT, 3 IN+, 4 IN−, 5 VS) |
+| Filtro ingressi INA (IN+ / IN−) | R12 / R13 | **R34 / R33** | 100 Ω |
+| Filtro differenziale | C1 | **C7** | 10 nF |
+| Serie uscita / filtro uscita / clamp | R11 / C2 / D7 | **R35 / C8 / D11** | 1 kΩ / 100 nF / Zener 3,3 V (K su `IN_LINEAR_MOTOR_SENSE`) |
+| Morsettiera alimentazione linea / motore | P2 / P1 | **P4 / P5** | JL500 2P 5,08 mm |
+| LED di marcia (antiparalleli sul motore) + R | — (nuovi) | **LED4 / LED5 + R27** | 0805 verdi + 4,7 kΩ 0402 |
+| Lettura | `IN_LINEAR_MOTOR_SENSE` → ADC nativo | **U16 pin 4 (AIN0 di un ADS1115, MSOP-10, ADDR=3V3 → 0x49)** | non è un monitor di corrente: AIN1 = valvola, AIN2 = pompa, AIN3 = grigie |
+
+**Verifica pin per pin (nessun errore di collegamento nel lato pistone):**
+- Bobina: K3.A1 e D8.K sulla rete `$2N11` (con P4.1), K3.A2 su Q4.D e D8.A: ricircolo corretto. `OUT_LINEAR_MOTOR_DIR` (U12.6 = GP2) → R28 → gate Q4, R29 47 kΩ a GND, source a GND.
+- Contatti W3 invariati: K3.14 (NO1) e K3.22 (NC2) su `Vmot`; K3.12 (NC1) e K3.24 (NO2) su GND_SW; K3.11 → P5.1, K3.21 → P5.2. D9: A su GND_SW, K su `Vmot` (corretto; la corrente di ricircolo chiude l'anello motore → D9 → contatto, **non** ricarica `Vmot`).
+- Gate: `OUT_LINEAR_MOTOR_ENA` (U12.7 = GP3) → R30 → LED U6 → GND; U6.4 (collettore) su `Vmot`, U6.3 (emettitore) → R31 → gate Q5; R32 e D10 tra gate e source di Q5; Q5.D = GND_SW, Q5.S = nodo shunt (R36.2).
+- Misura: R36.1 a GND, R36.2 = source; IN+ (U7.3) via R34 sul source, IN− (U7.4) via R33 su GND, C7 fra i due; U7.1 → R35 → `IN_LINEAR_MOTOR_SENSE` con C8 e D11 a GND → U16.4; U7.5 su +5V. Segno corretto per corrente Q5 → GND. U7 e il lato pistone di U16 sono coerenti con a8 (AIN0).
+- LED4/LED5: antiparalleli in serie a R27 4,7 kΩ **ai morsetti P5**: lampeggiano solo con MOSFET acceso (con Q5 spento i due morsetti sono allo stesso potenziale attraverso il motore); circa 2 mA a 12 V (≈ 2,6 mA a 14,6 V), 0402 a 32 mW max.
+
+**Ricalcolo con i valori della netlist (stessi dati di datasheet già registrati; calcolo mio):**
+- R36 5 mΩ: 7 A → 35 mV, 0,245 W; U7 G = 50 → 0,25 V/A: **7 A = 1,75 V**; filtro d'ingresso 2 × 100 Ω + 10 nF → 80 kHz; filtro d'uscita 1 kΩ + 100 nF → 1,6 kHz. Invariati rispetto alla validazione del 2026-10-15.
+- **Divergenza risolta dall'implementazione (miglioramento):** la lettura non è più sull'ADC nativo (fondo scala ≤ 2,45 V → 9,8 A, sotto il requisito EL-004 ≥ 12 A) ma sull'ADS1115 (PGA ±4,096 V, 125 µV/LSB = 0,5 mA/LSB a 0,25 V/A), con D11 a 3,3 V come protezione dell'ingresso (abs max VDD + 0,3 V). **12 A = 3,0 V** (< 3,3 V): fondo scala utile ≈ 13 A, requisito EL-004 raggiungibile; il limite pratico è il ginocchio dello Zener (perdita a 3,0 V non datata, da misurare: 50 µA su 1 kΩ = 50 mV ≈ 0,2 A). Il verdetto interno di U16 (PGA, rate, impedenza d'ingresso) spetta alla sezione MCU/bus.
+- INA180: la linearità è garantita sopra 0,5 V di uscita = 2 A; il pistone misurato dall'utente lavora a 0,6–1,5 A (0,15–0,375 V): in quel campo conta solo l'offset (calibrazione di zero), non è un problema per la soglia 7 A.
+- Bobina RTE24012 (360 Ω): 33 mA a 12 V, circa 45 mA a 14,6 V (resistenza −10 %); BSS138 e ricircolo D8 con diodo di segnale (non più il TVS D5 SMAJ33A del vecchio schema): il picco di V_DS di Q4 è `Vmot` + 0,7 V, **sparisce il margine nullo vs 50 V nei transitori del rail** annotato prima.
+- Q5: R_DS(on) max 20 mΩ a 10 V; gate ≈ 9,5 V a `Vmot` = 10 V; spegnimento τ = R32 · C_iss = 47 kΩ × 2,05 nF ≈ 96 µs (plateau Miller ≈ 140 µs a ~5 V: perdita di spegnimento ≈ 10 mJ per stop a 7 A, stima mia); stima termica a 7 A come nella sezione Q7 / Q_PWR.
+
+**Difetti/rischi emersi dalla netlist (non modificabili da me):**
+1. **CRITICO — `Vmot` non ha alcuna sorgente.** La rete `Vmot` (K3.14, K3.22, D9.K, U6.4, sorgenti dei P-FET e pull-up della valvola, D12/D14) non contiene nessun pin di connettore; P4.1 sta invece sulla rete `$2N11` con soli K3.A1 e D8.K, e non è collegato né a `Vmot` né a +12V. Con la netlist com'è: bobina alimentata da P4 ma contatti, gate e valvola senza tensione. Correzione: **assegnare l'etichetta `Vmot` alla rete di P4.1** (unisce `$2N11` e `Vmot`), come previsto da `a2_valvola.md` (linea attuatore = ingresso esterno fusibilato). Conseguenza voluta: la bobina di K3 passa dal rail di scheda alla linea attuatore (se questa manca, il pistone resta fermo: coerente con REQ-SW-002).
+2. **MEDIO — nessuna protezione né bulk su `Vmot`** (TVS, condensatore): solo il fusibile esterno. Il P-FET della valvola (40 V) e il BSS138/TLP293 vedono i transitori della linea; la protezione d'ingresso EL-001/002 riguarda il rail +12V, non `Vmot`. Già nei punti aperti di `a2_valvola.md`.
+3. **BASSO — P/N mancanti nella netlist:** K3 (RTE2XX: serve RTE24012, bobina 12 V), U6 (TLP293, variante GB), U7 (INA180**A2**, pinout A), Q4, D8, D9, D10, D11, Q5: la netlist porta solo footprint/valore.
+4. **BASSO — ginocchio dello Zener D11 a 3,0 V** (12 A): vedi sopra; alternativa Schottky verso 3V3 con serie 1 kΩ se la misura lo conferma.
+5. **INFO — decoupling di U7:** sul +5V ci sono C2/C6/C9/C12 da 100 nF; non è ricavabile dalla netlist quale sia vicino a U7.5 (layout).
+6. Restano aperti, invariati: pull-in K3 a 10 V/+60 °C (margine nullo), pin-out fisico RTE24012 (11/12/14, 21/22/24), derating R36 e SOA/R_θJA di Q5, fusibile esterno e sezione cavo P4/P5, spunto del motore.
+
 
 ## Stadio valvola (EL-003): interruttori high-side discreti — **Proposto** (2026-10-15)
 
@@ -380,6 +425,9 @@ Rilettura live (80 elementi). Invariati e corretti: pilotaggio BSS138, P-FET Q5/
 **Errore introdotto: i due LED (LED1 sull'uscita blu, LED2 sull'uscita rossa) hanno i catodi uniti su un'unica resistenza R17 (4,7 kΩ) verso GND.** A uscita rossa accesa il nodo comune dei catodi sale a circa Vmot − V_F ≈ 10 V (2 mA × 4,7 kΩ ≈ 9,9 V a 12 V): il LED dell'uscita spenta ha l'anodo a circa 0 V (nodo di uscita verso massa tramite motore e Schottky) e vede ≈ 10 V in inversa, oltre il limite tipico di 5 V per un LED 0805 (datasheet YLED0805G non letto). Rischio: rottura del LED e corrente inversa che attraversa il motore e lo shunt (falsa misura, possibile movimento della valvola). Correzione: una resistenza per ogni LED (stesso valore 4,7 kΩ), catodo di ciascun LED sul proprio R verso GND, nessun nodo comune.
 
 
+### Verifica della pagina valvola sulla netlist `Hydronic System.tel` (2026-10-28)
+Designatori nuovi (mappa in `schematic/a2_valvola.md`): Q6/Q8 P-FET, Q7/Q9 BSS138, D12/D14 Zener gate–source, D13/D16 ricircolo, R45+R47+R50 shunt, U8 INA180A2, CN5. **Corretto net per net:** pilotaggio (GP0/GP1 → 1 kΩ → BSS138 con 47 kΩ → 2,2 kΩ → gate P-FET con 10 kΩ su Vmot), Zener con catodo su Vmot, Schottky con anodo a GND e catodo sull'uscita, source dei P-FET su Vmot e drain sulle uscite (pinout G-S-D standard SOT-23), IN+ sul lato nero via 100 Ω, IN− sul lato GND via 100 Ω, C 10 nF, uscita → 1 kΩ → IN_VALVE_SENSE (U16.5) con 100 nF e Zener 3,3 V, LED con una resistenza ciascuno (difetto del nodo comune risolto). **Cambi:** shunt 3 × 5 mΩ in serie (15 mΩ); misura letta dall'ADS1115 #2 invece che dall'ADC dell'ESP32. **Difetti:** (1) **bloccante** `Vmot` senza sorgente nella netlist (P4.1, ingresso verosimile, è separato dalla net); (2) nessuna protezione da transitori sul rail Vmot nella scheda idraulica (V_DSS P-FET −40 V); (3) footprint di Q6/Q8 da verificare. P/N non presenti nella netlist: i componenti restano quelli dei paragrafi precedenti, non confermati dallo schematico.
+
 ## Q1/Q2 (specchio di corrente del livello acque chiare, A4) — Diodes DMMT3906W (SOT-363) — **SUPERATO il 2026-10-17 dalla misura con INA219 (sezione seguente)**
 - Requisito: REQ-IF-003. Stato: **Proposto**, scelta approvata dall'utente come topologia (specchio PNP) il 2026-10-17; il part number è la proposta del verificatore e mia.
 - Datasheet letto direttamente (Diodes DS30312 Rev. 13-2, feb. 2018): coppia PNP intrinsecamente accoppiata, V_CEO −40 V, I_C −200 mA, P_D 200 mW totale, R_θJA 625 °C/W, matching 2 % (hFE) e 2 mV (V_BE) a 2 mA 1:1, hFE min 80 a 1 mA e 100 a 10 mA (V_CE 1 V), V_CE(sat) max 250 mV a 10 mA. Dettagli e conseguenze in `schematic/a4_serbatoio_chiare.md` ("Esito della verifica coppia PNP e GPIO").
@@ -430,15 +478,17 @@ Sezione A5 — misura dei due shunt energetici (IF-005): batteria servizi e seco
 
 - Requisiti: REQ-EL-010 (on/off low-side), REQ-EL-011 (misura di corrente), REQ-SW-002 (stato sicuro). Foglio: [`schematic/a9_pompa.md`](schematic/a9_pompa.md). **Pompa non identificata né misurata (NEW-1): ogni valore di corrente è un'ipotesi di progetto (5 A regime, 8 A stallo).**
 - Componenti: nessun part number nuovo. Stessi della catena pistone (A2), vedi sopra: Q (VBsemi `IPD50N06S4L-12-VB`), U-DRV (TLP293), D1 (SS56), zener di gate 12 V (BZT52C12S), INA180A2 clone LX, clamp 3,3 V (BZT52C3V3). Le verifiche di quelle sezioni valgono qui solo per i parametri già letti sul datasheet; il resto del dimensionamento è calcolo mio (vedi a9).
-- **Shunt R7 5 mΩ:** P/N **da scegliere**, 2512, ≥ 1 W, tolleranza ≤ 1 %, TCR basso, collegamento Kelvin. Dissipa 0,125 W a 5 A, 0,32 W a 8 A. Disponibilità 5 mΩ nella famiglia RALEC LR2512 **non verificata**.
+- **Designatori netlist 2026-10-28:** Q7→Q2, R7→R20, D1→D3, zener gate→D5, zener 3,3 V→D6, U2/U3/P2/P3 invariati (corrispondenza completa in `a9_pompa.md`). **La netlist non contiene part number: servono i P/N di Q2, U2 (rank CTR), U3 (INA180A**2** pinout A), D3, D5, D6, R20.** Difetto D-A9-1: resistori d'ingresso INA180 100 Ω contro il limite TI di 10 Ω (−8,3 % di guadagno), proposta 10 Ω + 100 nF.
+- **Shunt R20 (ex R7) 5 mΩ:** P/N **da scegliere**, 2512, ≥ 1 W, tolleranza ≤ 1 %, TCR basso, collegamento Kelvin. Dissipa 0,125 W a 5 A, 0,32 W a 8 A. Disponibilità 5 mΩ nella famiglia RALEC LR2512 **non verificata**.
 - **Punti non verificati:** CTR del TLP293 a I_F 1–2 mA su −25…85 °C e invecchiamento; SS56 in SMA a 5 A; tempi di spegnimento (Q_gd del clone non letto); solo on/off (nessun PWM).
 - Fusibile a monte e connettori P2/P3: da dimensionare con NEW-1.
 
 ### Nota sul livello acque chiare (A4)
-Lo schematico del 2026-10-26 usa **INA219BIDCNT (SOT-23-8)** come U5, non l'INA219BIDR (SOIC-8) della sezione U_LVL sopra: stessi parametri di misura (il datasheet TI SBOS448G copre entrambi i package), ma il P/N e il footprint vanno aggiornati nel registro; codice LCSC del DCNT non verificato.
+Lo schematico (netlist 2026-10-28: **U4**; designatori attuali del livello: D7, R22 300 Ω, R23 3,9 Ω, R24 100 kΩ, CN4; 1-Wire: U10, R53) usa **INA219BIDCNT (SOT-23-8)**, non l'INA219BIDR (SOIC-8) della sezione U_LVL sopra (pinout DCN verificato sulla netlist: 1 IN+, 2 IN−, 3 GND, 4 VS, 5 SCL, 6 SDA, 7/8 A0/A1 a GND = 0x40): stessi parametri di misura (il datasheet TI SBOS448G copre entrambi i package), ma il P/N e il footprint vanno aggiornati nel registro; codice LCSC del DCNT non verificato.
 
 ## Q7 / Q_PWR — sostituto proposto: **NCE (Wuxi NCE Power) NCE6050KA (LCSC C96013, TO-252-2L)** — **Proposto** (2026-10-28)
 
+- **Designatori (netlist 2026-10-28):** questo MOSFET è **Q5** (pistone) e **Q2** (pompa), entrambi TO-252-2; l'attuale **Q7** è un BSS138 (pilota della valvola), non un MOSFET di potenza. Il circuito di gate citato come "D2/D6 e R3" è ora D10/R32 (pistone).
 - Requisiti: REQ-EL-004 (pistone), REQ-EL-010 (pompa), REQ-SW-002 (stato sicuro). Motivo: l'Infineon IPD50N06S4L-12 non è su LCSC e il clone `IPD50N06S4L-12-VB` non risulta in nessuna ricerca LCSC. Candidato alternativo valutato: VBsemi FQD50N06-VB (C725048), vedi sotto.
 - **Datasheet letto direttamente** (NCE Power v2.0, PDF fornito dall'utente, estratto con `pdftotext`; testo tabellare in parte confuso, valori letti come segue). Valori a 25 °C: V_DS 60 V (BV_DSS min 60 V); V_GS ±20 V; I_D 50 A (35,4 A a T_C = 100 °C), I_DM 200 A; P_D 85 W; E_AS 300 mJ (L = 0,5 mH); T_J −55…175 °C; **R_DS(on) 14 mΩ typ / 20 mΩ max a V_GS = 10 V, I_D = 20 A**; V_GS(th) 1,4 / 1,9 / 2,5 V; Q_g 50 nC (Q_gs 6, Q_gd 15); C_iss 2050 pF, C_oss 158, C_rss 120; V_SD 1,2 V max; R_θJC 1,8 °C/W. **100 % UIS e V_DS testati.** Q_g, capacità e tempi sono "guaranteed by design, not subject to production".
 - **Non nel datasheet:** R_θJA, R_DS(on) a 4,5 V, valore a caldo (Fig. 4 non leggibile nel testo).
@@ -447,7 +497,7 @@ Lo schematico del 2026-10-26 usa **INA219BIDCNT (SOT-23-8)** come U5, non l'INA2
 - **Alternativa valutata: VBsemi FQD50N06-VB (C725048)** — 10 mΩ typ senza massimo, datasheet derivato da un modello Vishay (ECN Vishay nel disegno), cifre discordi fra PDF (10 mΩ), sito VBsemi (9 mΩ) e LCSC (12 mΩ), valori "design aid, not subject to production testing"; stock LCSC non verificato (una ricerca riporta 325 pz). Stessi valori dell'IPD50N06S4L-12-VB già usato, ma non provato che sia lo stesso silicio. Scartato come prima scelta per qualità dei dati.
 - Zener di gate 12 V (D2/D6) e ricircolo SS56 invariati; la scelta non cambia il circuito, solo il part number (footprint TO-252-2L, pinout G/D/S da riconfermare sul datasheet NCE).
 
-## U_EX1 (expander I²C, 2 ingressi + 2 uscite lente, A8) — TI **PCA9536DGKR** (LCSC **C2649389**, VSSOP-8) — **scelto dall'utente il 2026-10-28**
+## U_EX1 = **U15** nella netlist 2026-10-28 (expander I²C, 2 ingressi + 2 uscite lente, A8) — TI **PCA9536DGKR** (LCSC **C2649389**, VSSOP-8) — **scelto dall'utente il 2026-10-28**
 
 - Requisiti: REQ-IF-013 (CAN, via liberazione di pin), REQ-EL-010 (pompa, `OUT_PUMP_ENA` su GP15), REQ-EL-012/013 (ingressi `SIG_ENA_SW`, `SIG_ACT_RAIL`; uscite `CAM_PWR_CMD`, `AUX_CMD` (funzione Open)), REQ-SW-002 (stato sicuro delle uscite: pull-down del pilota ≤ 4,7 kΩ, registro uscite a 0 prima della configurazione, nessun RESET: vedi a8 §1). Foglio EasyEDA: U7. Mappa: [`schematic/a8_mappa_pin.md`](schematic/a8_mappa_pin.md). Stato: **Proposto** (componente scelto dall'utente, dati non ancora riverificati da `datasheet-verifier`).
 - **Identificazione:** pagina LCSC C2649389 = Texas Instruments PCA9536DGKR, VSSOP-8-0,65 mm, "Remote 4-bit I²C and SMBus I/O expander", stock e prezzo non letti (pagina senza dati), fonte debole.
@@ -458,7 +508,7 @@ Lo schematico del 2026-10-26 usa **INA219BIDCNT (SOT-23-8)** come U5, non l'INA2
 - **Uscite (decisione utente 2026-10-28):** all'accensione i pin sono ingressi alti (pull-up debole ≈ 100 kΩ); registro Output Port con default 1111 1111 (letto sul datasheet, Tab. 8-2/8-4): scrivere 0 prima di configurare il pin come uscita; con un reset della sola MCU le uscite mantengono lo stato.
 - Punti aperti: funzione di `AUX_CMD`; destino di `SIG_AUX2`; stock LCSC e prezzo di C2649389; footprint EasyEDA; capacità totale del bus I²C con 5 dispositivi; rampa del 3V3 contro l'errata POR.
 
-## U_CAN (transceiver CAN, REQ-IF-013) — TI **TCAN1042HVDRQ1** (LCSC **C485807**, SOIC-8) — **scelto dall'utente il 2026-10-28** (variante da me proposta); dati ancora Proposto
+## U_CAN = **U14** nella netlist 2026-10-28 (transceiver CAN, REQ-IF-013) — TI **TCAN1042HVDRQ1** (LCSC **C485807**, SOIC-8) — **scelto dall'utente il 2026-10-28** (variante da me proposta); dati ancora Proposto
 
 - Requisito: REQ-IF-013 (bus privato, tx/rx, 250–500 kbit/s, 10–20 m, massa comune, Assumed). Pin MCU: `CAN_TX` GP21, `CAN_RX` GP22 (`schematic/a8_mappa_pin.md`).
 - **Perché questa variante:** il suffisso **V** dà il pin VIO (pin 5) che porta i livelli di TXD/RXD a 3,3 V; senza V (es. TCAN1042H, C130131) RXD esce a ≈ 5 V verso un GPIO del C6 non tollerante a 5 V. **H** = ±70 V di guasto sul bus. **Senza G: 2 Mbps** (la G sale a 5 Mbps, non serve a 250–500 kbit/s). Il suffisso **Q1** è la versione automotive della stessa parte. (Valutata anche la TCAN1042HGVDRQ1, C132550: identica tranne i 5 Mbps.)
@@ -475,9 +525,19 @@ Lo schematico del 2026-10-26 usa **INA219BIDCNT (SOT-23-8)** come U5, non l'INA2
 - **Esterni (Assumed):** terminazione 120 Ω **selezionabile con jumper a saldare** (resistenza 120 Ω 1 %, 0603); eventuale choke di modo comune e TVS sul connettore da decidere con il connettore (non definito); 100 nF su VCC e su VIO vicino ai pin.
 - LCSC: **C485807 = TCAN1042HVDRQ1**, SOIC-8, 4,5–5,5 V (pagina letta il 2026-10-28; **stock, prezzo e stato non visibili**, fonte debole; la pagina scrive "VIO non indicato" e dà 22 µA di standby, valore delle varianti senza V: sul datasheet la V è 5 µA max con VIO). Alternativa C132550 (HGVDRQ1, 5 Mbps). TI indica TCAN1044A-Q1 come sostituto più recente (non EOL del 1042). La TCAN1042HDR (C130131, 2.870 pz il 28/10) non ha VIO: scartata.
 - Alternative viste e non analizzate: NXP TJA1051T/3 (VIO), TI TCAN1051 (silenzioso), SN65HVD230 (3,3 V, più vecchio).
+- **Rilettura netlist 2026-10-28 (U14):** pin 1 TXD ← GP21 (TP3), 2 GND, 3 VCC = +5V, 4 RXD → GP22 (TP4), 5 VIO = 3V3, 6 CANL, 7 CANH, 8 STB = GND (modo normale): **conforme**. **Scostamenti:** (a) **R56 120 Ω fisso** fra CANH e CANL (nessun jumper): REQ-IF-013 chiede la terminazione selezionabile; va bene solo se la scheda è un nodo terminale; (b) **CN6 è a 2 poli (L, H), senza GND**: la "massa comune" di IF-013 deve passare da altro cavo; (c) nessun TVS/choke sul connettore (accettabile col ±70 V del TCAN1042HV, Assumed); (d) VCC min 4,5 V contro rail 5 V ≈ 4,65 V nel caso peggiore (a10 §9).
 - Punti aperti: stock e stato di C485807; connettore e protezione di campo; footprint EasyEDA; budget del 5 V; TWAI sul C6 con ESPHome.
 
-## Buck 12 → 5 V (U8 TPS560430XDBVR) — revisione del 2026-10-28: **Proposto / Assumed**
+## Buck 12 → 5 V (**U17** nella netlist 2026-10-28, ex U8; TPS560430XDBVR) — revisione del 2026-10-28: **Proposto / Assumed**
+
+**Rilettura netlist 2026-10-28:** designatori nuovi U17, L1 18 µH, D17 (ex D4 SS14), R58/R60 (ex R23/R24), R57/R59 (ex R39/R40), C24 22 µF (Cout a monte, ex C22), C25 22 µF (nuovo, a valle di D17), C22 4,7 µF e C23 100 nF (ingresso), C21 100 nF (boot). **Modifiche 1 e 2 applicate, più Cout a valle (22 µF invece dei 10 µF consigliati).** Vout dal partitore reale: 5,312 V nominale al nodo, rail ≈ 4,7…5,1 V dopo D17. Residui: P/N e tensioni dei condensatori non nella netlist (22 µF 0805: verificare C_eff a 5,3 V ≥ 8,3 µF); datasheet SS14/D17 non letto; margine ≈ 0,15 V sul VCC min 4,5 V del TCAN1042HV nel caso peggiore (a10 §9). Nessuna catena d'ingresso (PTC/ideal-diode/TVS) sulla scheda.
+
+## U16 (ADC esterno I²C per le correnti e la sonda grigie) — TI **ADS1115** (MSOP-10 "DGS") — **Confermato dallo schema (utente, 2026-10-23); P/N completo non nella netlist**
+
+- Requisiti: REQ-EL-003, REQ-EL-004, REQ-EL-011 (misura di corrente di valvola, pistone, pompa), REQ-IF-011 (sonda grigie). Sostituisce l'ADC nativo (il C6 non ha ingressi analogici assegnati: `a8_esp32_c6_zero_pinout.md` §5.4). **Non** sostituisce gli INA180: U16 legge le loro uscite (U3 pompa, U7 pistone, U8 valvola).
+- Netlist: ADDR → 3V3 (0x49), ALERT/RDY non collegato, AIN0 = `IN_LINEAR_MOTOR_SENSE`, AIN1 = `IN_VALVE_SENSE`, AIN2 = `IN_PUMP_SENSE`, AIN3 = `WASTE_TANK_SENSE`. Ogni ingresso ha R serie 1 kΩ (R35, R48, R17), C 100 nF e clamp SOD-123 (D11, D15, D6); l'AIN3 ha C1 100 nF e D1 (SOT-23-3 verso 3V3/GND). Dettagli in `schematic/a8_mappa_pin.md` §5.
+- Dati letti sul **TI SBAS444E (dic. 2024), PDF**, mono-fonte: pinout DGS (Fig. 4-2/Tab. 4-1); ADDR = VDD → 1001001b = 0x49 (Tab. 7-2); VDD 2…5,5 V, ingressi analogici **GND − 0,3 … VDD + 0,3 V**, ±10 mA continui per pin (§5.1); impedenza d'ingresso a FSR ±4,096 V: 6 MΩ modo comune, 15 MΩ differenziale (Tab. 5.5); nota §7.3: un ingresso in sovratensione può disturbare gli altri canali. 16 bit ⇒ 125 µV/LSB a ±4,096 V.
+- **Rischi:** (1) valore e P/N dei clamp D6/D11/D15 non in netlist: devono essere ≤ 3,3 V (uscite degli INA180 a 5 V ⇒ fino a ≈ 4,4 V); (2) l'INA180 a 5 V ha offset ≤ 150 µV ⇒ ≈ 30 mA su 5 mΩ (taratura zero); (3) P/N ordinabile (es. ADS1115IDGSR) e codice LCSC da assegnare; footprint MSOP-10 non verificato; (4) `datasheet-verifier` non lanciato (componente già deciso, nessun candidato nuovo).
 
 - Requisiti: REQ-EL-001, REQ-EL-002 (picchi), REQ-EL-007. Dimensionamento e tabella delle modifiche: [`schematic/a10_budget_alimentazione.md`](schematic/a10_budget_alimentazione.md) §7.1.
 - Fonte: TI SLVSE22B rev. B (giu. 2018), testo estratto dalle pagine TI dal verificatore, mono-fonte; sezioni 8.4.4, 9.2.2.5–9.2.2.7, 11.1.2 non lette.
@@ -485,3 +545,27 @@ Lo schematico del 2026-10-26 usa **INA219BIDCNT (SOT-23-8)** come U5, non l'INA2
 - **D4 SS14:** nessun datasheet letto; V_F e I_R a 5 V / 100 °C da verificare sul datasheet del costruttore scelto (Vishay 88746 indicato dal verificatore). Rail attesa ≈ 4,7…5,2 V (ipotesi).
 - **Applicato dall'utente il 2026-10-28 (screenshot):** L1 18 µH; C22 22 µF sul nodo a monte di D4. Resta: nessun condensatore a valle di D4 (consigliato 10 µF / 10 V X7R, ipotesi mia); tensione nominale di C22 ≥ 16 V da confermare.
 - P/N di L1, Cout e TVS **da scegliere**; il TVS deve avere V_C ≲ 34–35 V al picco (standoff 17–18 V).
+
+## Uscite e ingressi ausiliari + sonda grigie — rilettura netlist `Hydronic System.tel` (2026-10-28) — **Proposto / Assumed**
+Requisiti: REQ-EL-012 (K2), REQ-EL-013 (U1, U5), REQ-EL-005/OPEN-13 (K1, `AUX_CMD`: nessun REQ dedicato), REQ-IF-011 (sonda grigie, vedi `schematic/a3_sonda_grigie.md`). La netlist non contiene part number, solo valori e footprint: **tutti i P/N sotto sono da confermare sul foglio**.
+
+| Funzione | Des. netlist | Valore / footprint | Connessioni lette |
+|---|---|---|---|
+| Relè uscita ausiliaria (`AUX_CMD`) | **K1** | `G6K-2F-X-XX` (generico) | bobina K1.1 = +12V, K1.8 = drain Q1; contatti K1.3 (COM) = +12V, K1.4 → CN1.1 |
+| Relè alimentazione telecamera (`CAM_PWR_CMD`) | **K2** | `G6K-2F-X-XX` | bobina K2.1 = +12V, K2.8 = drain Q3; K2.3 (COM) = +12V, K2.4 → CN3.1 |
+| Pilota K1 / K2 | **Q1 / Q3** | SOT-23-3, N-MOSFET (P/N non in netlist) | gate = R9 / R18 (1 kΩ) da `AUX_CMD` / `CAM_PWR_CMD` (U15.3 / U15.5), pull-down R10 / R21 **47 kΩ**, source GND, drain = coil− |
+| Ricircolo bobina | **D2 / D4** | SOD-323 (P/N non in netlist) | pin 1 = +12V, pin 2 = drain (catodo su +12V: corretto se pin 1 = catodo, da confermare sul simbolo) |
+| LED stato | **LED1 / LED3** + R4 / R12 4,7 kΩ (0402) | verde 0805 | +12V → R → LED (pin 1 anodo) → drain: ≈ 2 mA a 12 V |
+| Uscite relè | **CN1 / CN3** (XH 2 poli) | pin 1 = contatto, pin 2 = GND | CN1.1 = K1.4, CN3.1 = K2.4 |
+| Ingresso switch di enabling | **CN2** (XH 2 poli) + **R5 1 kΩ** + **U1** (SOP-4) + **R1 12 kΩ** | | CN2.2 = +12V, CN2.1 → R5 → U1.1 (anodo), U1.2 = GND; U1.4 (collettore) = `SIG_ENA_SW` con R1 pull-up a +3V3 → U15.1; U1.3 = GND |
+| Ingresso presenza rail attuatori | **U5** (SOP-4) + **R26 1 kΩ** + **R25 12 kΩ** | | `Vmot` → R26 → U5.1 (anodo), U5.2 = GND; U5.4 = `SIG_ACT_RAIL` con R25 pull-up a +3V3 → U15.2; U5.3 = GND |
+
+**Verifica (2026-10-28).**
+- Connessioni corrette: LED opto con anodo verso la sorgente e catodo a GND, collettore su pull-up, emettitore a GND; polarità di LED1/LED3 coerente con le altre sezioni; pinout U15 PCA9536 (1 IO0, 2 IO1, 3 IO2, 4 GND, 5 IO3, 6 SCL, 7 SDA, 8 VCC) rispettato. Interblocchi e livelli compatibili con PCA9536 (V_IH 0,7·V_CC = 2,3 V; V_IL 0,8 V non riletti sul datasheet in questa sessione): le uscite opto a V_CE(sat) ≤ 0,3 V (TLP293 GB, datasheet già registrato in `elettrica/components.md`) e pull-up 12 kΩ danno ≈ 0,3 V / 3,3 V.
+- **Correnti LED opto (calcolo mio, V_F 1,0–1,4 V):** 6,6–6,9 mA a 8 V, 11,5 mA a 12,8 V, 13,3 mA a 14,6 V, 36,8 mA a 38 V (I_F max TLP293 50 mA). **Potenza su R5 / R26 (0805, 0,125 W):** 0,135 W a 12,8 V, 0,18 W a 14,6 V, 0,22 W a 16 V: **sopra il valore nominale in continuo** (difetto minore); correzione: 2,2 kΩ (I_F 5,2 mA a 12,8 V, 0,08 W a 14,6 V; attivo sicuro da 8 V con CTR saturo min 30 %: I_C ≥ 0,3·2,9 mA ≫ 0,275 mA) oppure resistori 1206.
+- **Soglie (EL-013 rimanda al circuito IN-AUX con soglie ≥ 8 V / ≤ 2 V):** con 1 kΩ la cella passa a "attivo" già a ≈ 1,5–2 V (con CTR saturo min 30 % l'uscita satura da I_F ≈ 0,92 mA ⇒ V_in ≈ 2,0 V), quindi la soglia inferiore "inattivo ≤ 2 V" **non è garantita**. Per le due funzioni reali (rail 0 V / ≥ 10 V; switch aperto / +12V) non è un problema, a patto che `Vmot` spento scenda sotto ≈ 1 V (il LED + R26 forma già un percorso a massa di 1 kΩ). Con 2,2 kΩ la soglia sale a ≈ 3 V. **Divergenza dalla documentazione ("stesso circuito di EL-009": 8,2 kΩ + Zener 3,3 V + 1N4148WS antiparallelo, ≈ 1 mA):** è una semplificazione ragionevole perché i segnali sono interni alla scheda (+12V di scheda e `Vmot`), ma manca la protezione inversa del LED (V_R max 5 V): se `Vmot` o CN2.1 possono andare negativi (polarità invertita a monte del fusibile esterno), serve 1N4148WS antiparallelo (costo zero). Aperto, non promosso.
+- **K1/K2 (G6K-2F):** nella netlist il footprint è `G6K-2F-X-XX` generico; la versione stock in `elettrica/components.md` è la **G6K-2F-Y DC12** (C397192/C397194), bobina 1315 Ω, 9,1 mA, pick-up ≤ 9,6 V, contatti **1 A a 30 VDC** (carry 2 A) — dati già registrati e letti dal datasheet Omron; la non-Y G6K-2F DC12 (C397197) è praticamente senza stock. **Per K1/K2 usare il -Y.** Pin-out: 1/8 = bobina, COM = pin 3 (K1.3, K2.3), uscita sul pin 4: **il disegno dei terminali del datasheet è solo grafico e non l'ho potuto leggere**: confermare sul simbolo/foglio dati che il pin 4 è il contatto N.O. (se fosse N.C. il carico sarebbe acceso a riposo, violando EL-012). Il secondo polo (pin 5–7) è inutilizzato.
+- **Portata contatti:** EL-005/EL-012 assumono "≤ 2 A, stadio IM06"; il G6K-2F-Y dichiara 1 A a 30 VDC. La corrente della telecamera non è nota (OPEN-16): se supera ≈ 0,5 A (con inrush capacitivo) va rivisto (IM06, o due poli in parallelo, non dichiarato da Omron).
+- **Alimentazione dei contatti:** COM di K1 e K2 su **+12V di scheda** (non sull'uscita attuatori/`Vmot` come ipotizzato in a8 §4): la scelta implementata evita la dipendenza dal rail dell'attuatore e dal punto di presa (OPEN-16), ma il carico telecamera passa sul fusibile/percorso +12V di scheda: da dimensionare. Nessun fusibile dedicato sui contatti.
+- **Margine di pick-up:** coil 12 V, pick-up ≤ 9,6 V a 23 °C (≈ 10,2 V a 70 °C, stima mia); con il +12V minimo di progetto 10 V (convenzioni) il margine è nullo a caldo, +25 % a 12 V (vedi sezione K2/K3 di `elettrica/components.md`).
+- **Difetto (media):** pull-down di gate R10/R21 = 47 kΩ invece di ≤ 4,7 kΩ (vedi `schematic/a8_mappa_pin.md` §1 e §4).

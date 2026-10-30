@@ -6,13 +6,13 @@ Modello (limiti dichiarati, NON include l'offset del bus, il cui valore non e' l
   - errore della tensione di bus: +-0,5 % a 25 C; +-1 % su -25..85 C;
   - tolleranza di Rsh 0,1 %;
   - corrente nei pin IN-: 20 uA + V/320 kohm, NON corretta nel caso peggiore (poi corretta in firmware).
-Eccitazione: Vexc_eff = 2,5 V (GPIO - 1N4148WS), R_exc + Rsh = 310 ohm.
+Eccitazione: Vexc_eff = 2,5 V (GPIO - 1N4148WS), R_exc + Rsh = 303,9 ohm (R22 300 + R23 3,9).
 Risultato: errore su Rs in % del fondo scala (190 ohm), caso peggiore (somma) e Monte Carlo (percentili 95).
 """
 import numpy as np
 
 rng = np.random.default_rng(1)
-VEXC, RSER, RSH = 2.5, 310.0, 3.3
+VEXC, RSER, RSH = 2.5, 303.9, 3.9   # R_exc 300 + Rsh 3,9 (netlist 2026-10-28: R22, R23)
 FS = 190.0
 
 

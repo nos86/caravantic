@@ -1,6 +1,6 @@
 # Schematico A7 — Sensoristica di bordo: IMU (assetto) e magnetometro (heading)
 
-Requisiti: REQ-IF-001 (assetto ≤ 1°, heading ≤ 5°, driver ESPHome nativo; Confirmed 2026-10-22). Componenti **congelati il 2026-10-22** su conferma utente: **STMicroelectronics LSM6DSOX** (U23) e **MEMSIC MMC5983MA** (U22), voci in [`docs/components.md`](../../docs/components.md). Il circuito qui sotto è **Proposto** (Assumed): ricavato dagli schemi applicativi dei datasheet, non simulato né provato. Designatori: **non ancora assegnati**, si prendono nell'editor (nomi provvisori `U23`, `U22`, `C_*`, `R_SDA`, `R_SCL`). Pin GPIO: non assegnati. Il GPS (REQ-IF-002) non è in questo foglio. L'MCP `easyeda-pro` non era raggiungibile: il foglio **non è stato disegnato in EasyEDA**, questa è la specifica da riportare.
+Requisiti: REQ-IF-001 (assetto ≤ 1°, heading ≤ 5°, driver ESPHome nativo; Confirmed 2026-10-22). Componenti **congelati il 2026-10-22** su conferma utente: **STMicroelectronics LSM6DSOX** (U23) e **MEMSIC MMC5983MA** (U22), voci in [`docs/components.md`](../../docs/components.md). Il circuito qui sotto è **Proposto** (Assumed): ricavato dagli schemi applicativi dei datasheet, non simulato né provato. Designatori **assegnati nella netlist EasyEDA del 2026-10-28**: LSM6DSOX = **U13** (era U23), MMC5983MA = **U11** (era U22), pull-up SDA/SCL = **R54/R55 da 2,2 kΩ** (non 4,7 kΩ), condensatore CAP = **C16 10 µF** (era C20); i 100 nF su 3V3 sono C5, C13…C15, C17…C20 (otto pezzi, l'assegnazione ai pin non è leggibile dalla netlist). Nel testo sotto restano i nomi provvisori `U23`/`U22`/`C_*`: leggere U13/U11. Rilettura della netlist: U13 e U11 **conformi** a questa specifica (vedi "Rilettura netlist" in fondo). Pin GPIO: non assegnati. Il GPS (REQ-IF-002) non è in questo foglio. L'MCP `easyeda-pro` non era raggiungibile: il foglio **non è stato disegnato in EasyEDA**, questa è la specifica da riportare.
 
 ## Ipotesi (tutte Assumed)
 
@@ -18,7 +18,9 @@ Requisiti: REQ-IF-001 (assetto ≤ 1°, heading ≤ 5°, driver ESPHome nativo; 
 |---|---|---|
 | U23 LSM6DSOX, SA0 → GND | **0x6A** | datasheet ST DS12814 (LSM6DSOX) Rev 3, gennaio 2019, sezione I²C (SAD = 110101x; D4h/D5h con SA0 = 0, D6h/D7h con SA0 = 1 secondo la tabella degli indirizzi) |
 | U22 MMC5983MA | **0x30** | datasheet MEMSIC Rev A, p. 17 |
-| U_LVL INA219 (A4) | 0x40 | già registrato in `idraulica/components.md` |
+| U_LVL INA219 (A4) = **U4** | 0x40 | già registrato in `idraulica/components.md` |
+| **U15** PCA9536 (expander, a8) | 0x41 (fisso) | `components.md` U_EX1 |
+| **U16** ADS1115 (ADDR = VDD, a8) | 0x49 | TI SBAS444E, Tab. 7-2 |
 
 Nessun conflitto. Il default del driver ESPHome `lsm6ds` è 0x6A.
 
@@ -56,9 +58,9 @@ Collegamenti ricavati da: LSM6DSOX Tab. 1 (pin) e §7.1 (modo 1, I²C: SDx/SCx a
 
 | Rif. provv. | Funzione | Valore | Note |
 |---|---|---|---|
-| R_SDA, R_SCL | Pull-up bus I²C | 4,7 kΩ, 0805 | Il datasheet ST mostra 10 kΩ; con 400 kHz e ~50–70 pF il tempo di salita (≈ 0,85·R·C, ~0,2–0,3 µs per R = 4,7 kΩ) resta entro il limite di 300 ns dello standard I²C Fast-mode (valore **da memoria**, UM10204 non letta). 10 kΩ darebbe ~0,6 µs a 70 pF: ammesso solo a 100 kHz |
+| R_SDA, R_SCL (= **R54, R55** in netlist) | Pull-up bus I²C | **2,2 kΩ (implementato)**, 0805; il 4,7 kΩ di questa specifica è superato: con 5 dispositivi sul bus (capacità assunta ≲ 100 pF) 2,2 kΩ dà ≈ 0,85·R·C ≈ 0,19 µs a 100 pF, entro i 300 ns del Fast-mode (valore da memoria), corrente di sink 3,3 V/2,2 kΩ = 1,5 mA < 3 mA. Testo originale: 4,7 kΩ, 0805. | Il datasheet ST mostra 10 kΩ; con 400 kHz e ~50–70 pF il tempo di salita (≈ 0,85·R·C, ~0,2–0,3 µs per R = 4,7 kΩ) resta entro il limite di 300 ns dello standard I²C Fast-mode (valore **da memoria**, UM10204 non letta). 10 kΩ darebbe ~0,6 µs a 70 pF: ammesso solo a 100 kHz |
 | C19 (VDD), C18 (VDDIO) | Disaccoppiamento LSM6DSOX | 100 nF, 0603 | Raccomandati da ST (§7.1), vicino ai pin 5 e 8 |
-| C16 | Disaccoppiamento VDD MMC5983MA | 100 nF (disegnato; la specifica diceva 1 µF) | Lo schema MEMSIC mostra 1 µF su VDD. Qui VDD e CAP stanno sullo stesso nodo 3V3 (sono cortocircuitati nel chip) e C20 da 10 µF fa da riserva, quindi 100 nF per le alte frequenze è accettato (Assumed) |
+| C16 (**netlist: C16 = 10 µF sul pin CAP U11.10 verso GND**; il VDD U11.2 va diretto a 3V3, il 100 nF di VDD è uno dei C13…C20) | Disaccoppiamento VDD MMC5983MA | 100 nF (disegnato; la specifica diceva 1 µF) | Lo schema MEMSIC mostra 1 µF su VDD. Qui VDD e CAP stanno sullo stesso nodo 3V3 (sono cortocircuitati nel chip) e C20 da 10 µF fa da riserva, quindi 100 nF per le alte frequenze è accettato (Assumed) |
 | C17 | Disaccoppiamento VDDIO MMC5983MA | 100 nF, 0603 | Ipotesi mia, non riportata nello schema MEMSIC letto |
 | C20 | Bobina SET/RESET (pin CAP, collegato al nodo 3V3 nello schema disegnato) | **10 µF, X5R/X7R ≥ 10 V, 0805 o 1206**, bassa ESR | MEMSIC: "minimum 10 µF low ESR". La capacità effettiva a 3,3 V scende con la polarizzazione DC (ceramiche): verificare sulla curva del costruttore scelto che resti ≥ 10 µF |
 
@@ -114,3 +116,10 @@ Stima dell'ordine di grandezza (mia, non misurata): un filo rettilineo con corre
 - [B] Roll e pitch entro ±1° rispetto a una livella digitale, camper fermo.
 - [B] Heading entro ±5° rispetto a una bussola di riferimento dopo calibrazione, con carichi spenti e accesi (relè e pistone in azione).
 - [B] Lettura stabile con INA219 sullo stesso bus a 400 kHz; forme d'onda SDA/SCL con tempo di salita misurato.
+
+## Rilettura netlist (2026-10-28, `Hydronic System.tel`)
+
+- **U13 (LSM6DSOX)**: pin 1 (SDO/SA0), 2 (SDx), 3 (SCx), 6, 7 a GND; 5 (VDDIO) e 8 (VDD) a 3V3; 12 (CS) a 3V3; 13 SCL, 14 SDA; 4 (INT1), 9 (INT2), 10, 11 non collegati. **Conforme** alla specifica (indirizzo 0x6A; il difetto del punto 9, SA0 scollegato, è corretto).
+- **U11 (MMC5983MA)**: 1 SCL, 16 SDA, 2 (VDD), 4 (SPI_CS) e 13 (VDDIO) a 3V3, 9 e 11 a GND, 10 (CAP) a **C16 10 µF** verso GND (rete propria: il CAP non è collegato al 3V3 esternamente, ma il datasheet MEMSIC lo dà cortocircuitato a VDD all'interno, per cui equivale al nodo 3V3), pin 3, 5-8, 12, 14, 15 non collegati. **Conforme.** Il tempo di salita del 3V3 (≤ 5 ms, rischio 3) resta da misurare: il 3V3 è l'uscita dell'LDO del modulo, con C16 10 µF e il resto sul rail.
+- **Bus**: pull-up 2,2 kΩ su 3V3 (R54 SDA, R55 SCL); TP5 (SDA) e TP6 (SCL) per misurare il tempo di salita (acceptance [B]). Nessuna altra differenza con i punti 9 e 10 dei rischi.
+- **Vincoli di layout (aggiornamento dei componenti nominati):** i "relè" da tenere a ≥ 30 mm sono ora **K1, K2 (Omron G6K-2F SMD: AUX e telecamera) e K3 (TE RTE2xx, pistone)**; i 4 relè generici sono passati alla scheda elettrica. Il punto 3 (niente nucleo ferromagnetico entro 15 mm) va esteso a **L1 (18 µH del buck, commuta a 1,1 MHz con ondulazione ≈ 0,17 A)** e al modulo **U12 (schermo/porta USB-C)**; il punto 2 (piste di potenza ≥ 10 mm) alle piste del buck (L1, D17, C24) e degli shunt R20/R36/R45-R50. Posizione sul PCB **non leggibile dalla netlist**: da verificare a layout.
