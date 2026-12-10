@@ -31,7 +31,7 @@ L'**ordine è vincolante** (S-PWR-02): PTC, poi diodo, poi TVS. Il TVS a valle f
 - R_min 0,110 Ω, R_1max 0,290 Ω, intervento in 0,20 s max a 8 A;
 - derating di I_hold: ≈ 0,56 A a 60 °C (≈ 0,47 A a 70 °C, ≈ 0,36 A a 85 °C). L'estrazione del testo aveva le colonne sfalsate: la riga è attribuita per coerenza con la 1812L075.
 
-Con ≈ 0,35 A di logica (S-PWR-10) il margine a 60 °C c'è. Il PTC protegge anche le piste se il TVS va in corto, perché il fusibile esterno è dimensionato per la pompa e non per la logica. La sua V_max di 24 V fissa il limite della sovratensione sostenuta che la scheda garantisce (§4).
+Con ≈ 0,35 A di logica (S-PWR-10) il margine a 60 °C c'è. Il PTC protegge anche le piste se il TVS va in corto, perché il fusibile esterno è dimensionato per la pompa e non per la logica. La sua V_max di 24 V fissa il limite della sovratensione sostenuta che la scheda garantisce (vedi sotto, "Sgancio del BMS").
 
 **Caduta serie (S-PWR-10).** PTC ≤ 0,10 V (0,29 Ω × 0,35 A) più SS14 ≤ 0,5 V: con 12 V in ingresso la logica vede almeno ≈ 11,4 V. Il buck non ne risente; il gate della pompa, che dipende da `Vin` e non da `+12V` (§3), non ne è toccato.
 

@@ -1,120 +1,478 @@
 # Caravantic — scheda idraulica: requisiti
 
-Status: **Draft** · Derivato da [`../docs/frd.md`](../docs/frd.md) (divisione in due PCB, 2026-10-26). Contesto, requisiti comuni, riuso da `old/` e storico revisioni restano nel FRD comune. Scheda sorella: [`../elettrica/frd.md`](../elettrica/frd.md).
+Status: **rev. 1 realizzata** (2026-12-10) · Derivato da [`../docs/frd.md`](../docs/frd.md) con la divisione in due PCB del 2026-10-26. Contesto, requisiti comuni, riuso da `old/` e storico delle revisioni restano nel FRD comune. Scheda sorella: [`../elettrica/frd.md`](../elettrica/frd.md).
 
-**Perimetro (Confirmed, utente 2026-10-26):** acque chiare, acque grigie, pompa, motori (valvola e pistone di scarico). La **pompa** non era nel FRD precedente: requisiti da scrivere (vedi §3, NEW-1). L'assegnazione dei singoli REQ a questa scheda è **Assumed** (da rivedere insieme).
+## Come leggere questo documento
 
-Stato: Confirmed = dichiarato dall'utente · Assumed = ipotesi da confermare · Open = non risolto.
+Questo documento ha due compiti:
+- dire **che cosa la scheda deve fare** (i `REQ-*`, normativi);
+- per la rev. 1, dire **come lo fa e dove si discosta** (la §5).
+
+Il **riferimento della rev. 1** è:
+- lo schematico EasyEDA "Hydronic System" V1.0, cioè il PDF del 2026-11-04 in questa cartella, riletto dal vivo con l'MCP il 2026-12-10, con gli stessi componenti, valori e collegamenti;
+- la distinta del 2026-11-05;
+- il pick&place del 2026-11-06.
+
+La specifica congelata del 2026-11-18 è stata fusa in questo documento e nei fogli di `schematic/`; i suoi identificativi `S-*` compaiono nel testo come riferimento.
+
+Ogni circuito ha un foglio che spiega le scelte:
+
+| Foglio | Contenuto |
+|---|---|
+| [`schematic/a10_budget_alimentazione.md`](schematic/a10_budget_alimentazione.md) | ingresso 12 V, protezione della logica, buck 5 V, budget (S-PWR) |
+| [`schematic/a8_mappa_pin.md`](schematic/a8_mappa_pin.md) | MCU, mappa pin, expander, ADC, bus I²C |
+| [`schematic/a9_pompa.md`](schematic/a9_pompa.md) | pompa (S-PMP) |
+| [`schematic/a2_valvola.md`](schematic/a2_valvola.md) | valvola delle acque chiare (S-VLV) |
+| [`schematic/a4_serbatoio_chiare.md`](schematic/a4_serbatoio_chiare.md) | livello e temperatura delle chiare (S-CLN) |
+| [`schematic/a3_sonda_grigie.md`](schematic/a3_sonda_grigie.md) | sonda di pieno delle grigie (S-GRY) |
+| [`schematic/a7_imu_magnetometro.md`](schematic/a7_imu_magnetometro.md) | IMU, magnetometro, GPS (S-IMU, S-GPS) |
+
+Il pistone, le uscite ausiliarie e il CAN non hanno un foglio proprio: la loro realizzazione è descritta sotto i rispettivi requisiti (EL-004, EL-012/013/016, IF-013).
+
+**Stati:**
+- *Confirmed* = deciso dall'utente;
+- *Assumed* = ipotesi da confermare;
+- *Open* = non risolto.
+
+Le prove marcate **[B]** si fanno al banco o sul pezzo reale.
+
+### Perimetro e architettura
+
+Il perimetro (Confirmed, utente 2026-10-26) comprende acque chiare, acque grigie, pompa e motori di scarico (valvola e pistone). Il 2026-10-26 sono stati aggiunti IMU, magnetometro e GPS, e il 2026-10-28 il CAN.
+
+La scheda è alimentata dalla batteria servizi LFP (12–14,6 V). Un ESP32-C6-Zero (U12) la integra in Home Assistant; non c'è un collegamento diretto con la scheda elettrica (REQ-SW-001). Lo schematico ha quattro fogli:
+1. ingresso 12 V, pompa, sonda grigie, livello chiare, uscite ausiliarie e ingressi opto;
+2. pistone;
+3. valvola;
+4. MCU, buck 5 V, expander, ADC, CAN, GPS, IMU, magnetometro e 1-Wire.
+
+Le scelte che attraversano tutta la scheda sono tre:
+- **Si protegge la logica, non i carichi** (EL-014). I carichi stanno sulla linea grezza `Vin` o sul rail degli attuatori `Vmot`, dietro i fusibili esterni.
+- **Le protezioni dei carichi sono nel firmware.** Sovracorrente, stallo, interblocchi e sequenze sono affidati al firmware, che legge la corrente su ogni carico. Nessun limitatore hardware: è una scelta del 2026-10-22, nata sul pistone ed estesa a pompa e valvola.
+- **Stato sicuro per sola rete passiva** (REQ-SW-002). Con l'MCU in reset tutto è fermo. Vale anche per le uscite sull'expander, con un'eccezione dichiarata (§5.2).
 
 ## 1. Requisiti
 
 ### 1.1 Elettrici
 
-**REQ-EL-003** (Must, Open) — Pilotaggio valvola motorizzata scarico acque chiare (12 V) con **misura di corrente (Confirmed, utente 2026-10-14)**. Modello indicato dall'utente: U.S. Solid 1/2" a sfera in ottone, 9–24 V AC/DC, 3 fili, ritorno automatico, normalmente chiusa (Amazon B07CWMRZXK — fonte debole, rivenditore). Verifica 2026-10-14: nessuna corrente dichiarata a 12 V (costruttore: "max 2 W"; rivenditore, debole: ≤ 500 mA a tensione non specificata); il titolo Amazon "3 fili + ritorno automatico + NC" è contraddittorio col catalogo U.S. Solid (il 3 fili mantiene la posizione, l'auto-return è un 2 fili con condensatore). Identità del modello e cablaggio da verificare sull'unità reale (OPEN-04).
-*Caso peggiore di progetto (Assumed, 2026-10-14, da sostituire con la misura):* I_run = 0,5 A, I_picco/stallo = 2 A a 10–14,6 V; il driver deve reggere 2 A per tutto il tempo di manovra (≤ 10 s) senza intervento. **Cablaggio (schema della scheda prodotto Amazon fornito dall'utente il 2026-10-14, fonte debole, da verificare con multimetro):** nero = − (massa), rosso a + = apre, blu a + = chiude (un filo alla volta, mai entrambi). Quindi il pilotaggio è di **2 interruttori high-side** (uno per senso) con **interblocco hardware** (mai rosso e blu insieme) e nero a massa; la misura di corrente può stare sul ritorno nero (shunt low-side, come REQ-IF-005 e rev. 1). Il 3 fili mantiene la posizione senza alimentazione: nessun fail-safe di chiusura (da decidere, OPEN-04). Il cablaggio contraddice la lettura di un rivenditore (rosso +, nero −, verde comando): vale lo schema dell'utente finché non si verifica l'unità.
+**REQ-EL-003** (Must, Open) — Pilotaggio della **valvola motorizzata di scarico delle acque chiare** (12 V), con **misura di corrente** (Confirmed, utente 2026-10-14).
+
+*La valvola.* L'utente ha indicato una U.S. Solid 1/2" a sfera in ottone, 9–24 V AC/DC, a 3 fili (Amazon B07CWMRZXK, fonte debole). Il costruttore non dichiara la corrente a 12 V ("max 2 W"; un rivenditore parla di ≤ 500 mA senza dire a quale tensione). Il titolo Amazon ("3 fili + ritorno automatico + NC") contraddice il catalogo U.S. Solid: lì il 3 fili mantiene la posizione, mentre il ritorno automatico è del 2 fili con condensatore. Identità e cablaggio vanno verificati sull'unità reale (OPEN-04).
+
+*Cablaggio e topologia.* Secondo lo schema della scheda prodotto fornito dall'utente (fonte debole, da verificare con il multimetro):
+- nero = massa;
+- rosso a + = apre;
+- blu a + = chiude, un filo alla volta.
+
+Da qui la scelta di **due interruttori high-side**, con il nero a massa attraverso lo shunt. La valvola a 3 fili mantiene la posizione senza alimentazione, quindi non c'è una chiusura di sicurezza se manca corrente.
+
+*Caso di progetto* (Assumed, da sostituire con la misura): 0,5 A in marcia e 2 A di picco o stallo a 10–14,6 V, retti per tutto il tempo di manovra (≤ 10 s).
+
+*Rev. 1:* foglio [`a2`](schematic/a2_valvola.md):
+- due P-MOSFET Q6/Q8 con piloti BSS138;
+- shunt 3 × 5 mΩ con INA180A2 verso l'ADS1115 AIN1.
+
+L'interblocco rosso/blu è **solo nel firmware** (§5.1).
+
 *Acceptance:* misura di corrente con risoluzione ≤ 20 mA e fondo scala ≥ 2,5 A.
 
-**REQ-EL-004** (Must, Open) — Pilotaggio bidirezionale del pistone elettrico (attuatore lineare 12 V) per scarico grigie, con **misura di corrente (Confirmed, utente 2026-10-14)**. Modello indicato dall'utente: VEVOR 12 V, corsa 152 mm, 1000 N, 14 mm/s, IP54 (Amazon, fonte debole; ASIN letto B0D31KPC4K ≠ B0D2ZLWWQV del link: variante da verificare). Verifica 2026-10-14: unico dato "assorbimento 5 A" (pagina VEVOR, ambiguo: non dichiarato se nominale o stallo), duty 25 %, nessuna protezione interna dichiarata, finecorsa e fili non documentati; manuale OK648 trovato è di un allestimento con corsa 4". Corrente di stallo e finecorsa da misurare (OPEN-04). Non implica più un ponte H a semiconduttori: l'utente ha scelto il relè STEIPU ST8N-2C-12S (2026-10-14); la topologia (due relè 1C a bobine separate, con frenata dinamica, + interruttore low-side) è **Assumed**, vedi `docs/components.md`. Rating del contatto NC non dato dal datasheet: da provare al banco.
-*Caso peggiore di progetto (Assumed, 2026-10-14, da sostituire con la misura):* I_run = 5 A (dato di pagina), I_stallo = 10 A (2× il dato di pagina; il FAQ del venditore consiglia un alimentatore da 8 A, quindi lo stallo non è documentato), nessuna protezione interna. **Finecorsa interni: l'utente acquisterà un attuatore che li ha (Confirmed, 2026-10-14)**; il VEVOR non è più vincolante e il modello definitivo sarà scelto con questo criterio (da registrare); resta da verificare che i finecorsa interrompano il motore nei due sensi e se espongano un segnale. Ponte H e linee di potenza dimensionati per ≥ 10 A di picco; protezione a carico della board: limite di corrente, timeout di manovra e fusibile a monte.
-*Acceptance:* misura di corrente con fondo scala ≥ 12 A e risoluzione ≤ 100 mA; rilevazione di stallo/fine corsa dalla corrente.
-**Soglia di lavoro massima: 7 A (Confirmed, utente 2026-10-15).** Il firmware spegne ENA se la corrente misurata supera 7 A (dopo il blanking dello spunto) entro 200 ms; il relè K3 (ex K1, designatore netlist 2026-10-28; limite continuo 8 A) e la catena di potenza non devono mai portare più di 7 A in regime. Lo stallo assunto a 10 A (Assumed) resta un caso di guasto da interrompere, non di funzionamento. *Se gli I/O passano su expander I²C (REQ-IF-012):* lo spegnimento resta firmware, senza percorso indipendente dal bus; il doppio guasto "bus bloccato + finecorsa difettoso" è accettato (Confirmed, utente 2026-10-22).
+**REQ-EL-004** (Must, Open) — Pilotaggio **bidirezionale del pistone** (attuatore lineare 12 V) di scarico delle grigie, con **misura di corrente** (Confirmed, utente 2026-10-14).
 
-**REQ-EL-005** (Must, Confirmed/Open) — **4 uscite a relè generiche, contatto N.O.** (Confirmed, utente 2026-10-14), non più dedicate alla sola telecamera scarico grigie (primo carico previsto). Portata contatti e tipo di carichi per canale da definire (OPEN-13); se ≤ 2 A riuso dello stadio relè rev. 1 (IM06 + BSS138), replicato ×4.
-*Scheda (Confirmed, utente 2026-10-26):* le 4 uscite digitali generiche **passano alla scheda elettrica**; l'assegnazione formale del REQ (e di OPEN-13) all'`elettrica/frd.md` resta da fare. La telecamera scarico grigie ha ora un relè dedicato sull'idraulica (EL-012).
+*L'attuatore.* L'utente acquisterà un attuatore **con finecorsa interni** (Confirmed, 2026-10-14, S-LIN-01). Il VEVOR 12 V da 152 mm e 1000 N (Amazon, fonte debole) è solo un candidato: l'unico dato è "5 A" di assorbimento, senza dire se nominale o di stallo, con duty del 25 %.
 
-**REQ-EL-010** (Must, Assumed) — Pilotaggio on/off della **pompa acqua 12 V DC** (utente, 2026-10-26: pompa nel perimetro della scheda idraulica; tipo, corrente e comando **non misurati**). Interruttore **low-side** a N-MOSFET sul ritorno della pompa, comando 3,3 V da GPIO tramite traslatore a fotoaccoppiatore, ricircolo (Schottky) in parallelo alla pompa. *Rationale:* stessa famiglia di circuito del pistone (A2), già dimensionata; on/off perché un'ipotesi di PWM non è stata richiesta. *Caso peggiore di progetto (Assumed, da sostituire con la misura):* I_run ≤ 5 A, I_picco/stallo ≤ 8 A (oltre, shunt, MOSFET e connettori vanno rivisti: vedi `schematic/a9_pompa.md`) a 10–14,6 V (picchi sul rail fino a ≈ 38 V, REQ-EL-002). *Stato sicuro (REQ-SW-002):* con GPIO in reset o flottante la pompa è spenta per sola rete passiva. *Acceptance:* [B] pompa off con GPIO flottante, in reset e a MCU spenta; [B] V_GS ≥ 9 V con rail a 10 V e ≤ 13 V con rail a 16 V; [B] T_J stimata (ΔT misurata sul case) < 125 °C a 60 °C ambiente alla corrente di regime misurata; [B] spegnimento senza V_DS oltre 40 V con carico induttivo reale.
-*Limite noto (Assumed):* commutazione lenta allo spegnimento (τ ≈ 125 µs, totale ≈ 300–400 µs): **solo on/off, nessun PWM**.
+L'utente ha misurato il 2026-10-28, a 12 V e dal display di un alimentatore da banco (valori medi):
+- 0,6 A a vuoto;
+- 1,5 A con un carico molto superiore a quello d'uso.
 
-**REQ-EL-011** (Must, Assumed) — **Misura della corrente della pompa** su shunt low-side con amplificatore di shunt, uscita analogica verso l'ADC (`IN_PUMP_SENSE`, ≤ 2,45 V; ADC = **ADS1115 U16, canale AIN2, 0x49**, FSR ±4,096 V ⇒ 0,5 mA/LSB, il limite di risoluzione è l'offset dell'INA180 (≈ 30 mA su 5 mΩ), non l'ADC; il tetto ≤ 2,45 V resta come limite di swing/clamp, non più per l'ADC del S3). Scopi (Assumed): spegnimento firmware per sovracorrente/stallo e **protezione a secco** dal calo di corrente. *Caso di progetto (Assumed):* fondo scala ≥ 9,8 A (R_shunt 5 mΩ, G = 50, 0,25 V/A nominali; ≈ 0,248 V/A effettivi con il filtro 2 × 10 Ω + 100 nF dello schematico rev. 1; letto da ADS1115 U16 AIN2), risoluzione ≤ 100 mA dopo calibrazione di zero e fondo scala; soglia di spegnimento da impostare in firmware dopo la misura. *Rationale:* stessa catena del pistone (INA180A2, filtro 2 × 10 Ω + 100 nF, clamp 3,3 V). *Acceptance:* [B] errore ≤ ±0,1 A su 0–8 A dopo calibrazione, contro un amperometro di riferimento; [B] il calo di corrente a secco è distinguibile dal regime con la pompa reale (soglia da definire con la misura); [B] uscita ≤ 3,3 V con pompa in stallo.
-*Protezioni (Assumed):* fusibile a monte, non sulla scheda (come sul pistone), dimensionato sulla pompa; **nessun limite di corrente hardware**; spegnimento solo firmware (stessa logica accettata per il pistone, 2026-10-22).
+Spunto e stallo non sono misurabili dall'utente: si registreranno in situ con la catena di misura della scheda.
 
-**REQ-EL-012** (Must, Assumed) — **Uscita a relè per l'alimentazione della telecamera dello scarico grigie** (utente, 2026-10-26): contatto N.O., alimentazione presa dall'attuatore lineare. Corrente della telecamera e punto di presa non noti (OPEN-16); se ≤ 2 A stadio rev. 1 (IM06 + BSS138 + pull-down di gate). *Realizzato (schematico rev. 1):* relè K2 G6K-2F-Y (1 A a 30 VDC, bobina 5 V) con **contatto COM su `Vmot`** (rail attuatori, P4) e uscita su CN3; comando `CAM_PWR_CMD` da PCA9536 IO1. La telecamera è quindi alimentata solo a rail attuatori presente e non è protetta dalla scheda (EL-014); lo scostamento "≤ 2 A" → 1 A è in §5. *Stato sicuro (REQ-SW-002):* relè diseccitato (telecamera spenta) con GPIO in reset o flottante, per sola rete passiva. *Acceptance:* [B] telecamera spenta con GPIO flottante, in reset e a MCU spenta; [B] contatto con carico reale entro i limiti del relè.
+*Caso di progetto* (Assumed): 5 A in marcia e 10 A di stallo. **Soglia di lavoro massima: 7 A** (Confirmed, utente 2026-10-15, S-LIN-05). Il firmware spegne l'enable entro 200 ms se la corrente supera 7 A dopo il blanking dello spunto. Così il relè di inversione (limite continuo 8 A) e la catena di potenza non portano mai più di 7 A in regime, e lo stallo diventa un guasto da interrompere, non un funzionamento.
 
-**REQ-EL-013** (Must, Assumed) — **2 ingressi digitali opto-isolati** (utente, 2026-10-26): (a) presenza di tensione sul rail degli attuatori; (b) switch di enabling. Stesso circuito dei canali IN-AUX (EL-009), stessi requisiti di EL-008. Tensione e tipo dello switch non noti (OPEN-16). *Realizzato (schematico rev. 1):* (a) `SIG_ACT_RAIL` (U5) su PCA9536 IO2; (b) `SIG_ENA_SW` (U1, switch alimentato da `+12V` su CN2) direttamente su **GP15** del C6, non sull'expander. Soglia ≈ 3 V invece di ≥ 8 V: scostamento in §5. *Acceptance:* [B] stato corretto a rail presente/assente e switch aperto/chiuso; [B] nessun falso stato durante le manovre di motore e valvola (rumore sul rail).
+*Perché relè più MOSFET e non un ponte H.* Il senso di marcia cambia di rado e solo a motore fermo. Un relè DPDT per l'inversione più un solo MOSFET low-side per l'accensione costano meno di un ponte a quattro MOSFET con il suo pilota, e non hanno il rischio di conduzione incrociata. La topologia iniziale, con due relè a bobine separate e frenata dinamica, è stata semplificata nello schematico.
 
-**REQ-IF-013** (Could, Assumed) — **Interfaccia CAN** sulla scheda idraulica (richiesta utente 2026-10-28): controller TWAI del C6 + transceiver su `CAN_TX` = GP21 e `CAN_RX` = GP22 (pin perimetrali; mappa in `schematic/a8_mappa_pin.md`). *Risposte dell'utente (2026-10-28, Confirmed):* **bus privato** fra nodi dell'utente (nessun collegamento al CAN del veicolo né a reti di terzi); il nodo **trasmette e riceve**; **250–500 kbit/s**, cavo **fino a 10–20 m**; **massa comune, nessun isolamento galvanico**. *Requisiti derivati (Assumed):* CAN classico (il TWAI del C6 non fa CAN-FD); livelli logici 3,3 V verso il C6; alimentazione del transceiver dal 5 V di scheda o 3,3 V; protezione del bus da guasti verso +12 V del camper (valore da fissare, ≥ ±24 V auspicabile) e da ESD; **timeout di dominante** (la MCU non deve poter bloccare il bus con TXD basso); modo silenzioso o standby selezionabile (pin legato con una resistenza, nessun pin MCU); terminazione 120 Ω **selezionabile** (jumper a saldare) perché la scheda può essere un nodo intermedio o terminale; connettore e pinout da definire. *Rationale:* un bus privato lungo fino a 20 m a 500 kbit/s richiede un transceiver automotive con buona immunità EMC; la massa comune basta se il bus resta nel camper. *Acceptance:* [B] frame scambiati con un secondo nodo a 250 e 500 kbit/s su 20 m di cavo reale senza errori di bus in 10 min; [B] bus recessivo e nessuna trasmissione durante reset e boot della MCU; [B] 24 V continui su CANH/CANL per 5 min senza danno (soglia Assumed); [B] TXD forzato basso: il transceiver rilascia il bus entro il timeout di dominante. *Transceiver:* TI TCAN1042HVDRQ1 (C485807, SOIC-8), scelto dall'utente il 2026-10-28; dati in `components.md` U_CAN (mono-fonte). *Schematico rev. 1 (U14, CN6, R56):* terminazione 120 Ω **R56** fra CANH e CANL, a saldatura (non a jumper), **presente in distinta e nel pick&place** (montata in produzione); connettore CN6 a **3 poli** (CANL, CANH, GND); STB a GND, nessun modo silenzioso. Scostamenti in §5. *Pin:* GP21/GP22 verificati sul datasheet del C6 (P2, TWAI via GPIO matrix); ESPHome `esp32_can` supporta il C6 (2 controller TWAI). *Aperti:* protocollo applicativo sopra il CAN (ESPHome `canbus`, supporto `esp32_can` sul C6 non verificato), numero di nodi e topologia, connettore.
+*Rev. 1 (foglio 2, S-LIN-02…08, Assumed):*
+- **Inversione:** relè **K3 TE RTE24012** (DPDT, bobina unica 12 V da 360 Ω su `Vmot`, ricircolo D8 1N4148WS). COM1 va a P5.1 e COM2 a P5.2; NO1 e NC2 sono su `Vmot`; NC1 e NO2 sono sul ritorno commutato `GND_SW`.
+  - Bobina eccitata: si chiudono i contatti NO e il motore va "avanti".
+  - Bobina diseccitata: si chiudono i contatti NC e il motore va "indietro".
+  - Non c'è frenata dinamica.
+- **Accensione (S-LIN-03):** `GND_SW` passa da **Q5 NCE6050KA** e poi dallo shunt R36 verso massa.
+  - **Gate:** `OUT_LINEAR_MOTOR_ENA` (GP3) accende, attraverso R30 1 kΩ, il LED del TLP293 **U6**. Il collettore di U6 è su `Vmot` e l'emettitore pilota il gate di Q5 attraverso R31 1 kΩ. R32 47 kΩ scarica il gate; lo Zener D10 da 12 V limita V_GS.
+  - **Ricircolo:** lo Schottky **D9 SS56**, da `GND_SW` a `Vmot`, richiude la corrente del motore allo spegnimento.
+- **Direzione:** `OUT_LINEAR_MOTOR_DIR` (GP2) pilota attraverso R28 1 kΩ il BSS138 **Q4**, con pull-down R29 47 kΩ, che eccita la bobina di K3.
+- **Indicazione:** i LED4/LED5 in antiparallelo sull'uscita, con R27 4,7 kΩ, indicano il senso.
+- **Connettori (S-LIN-08):** P4 è l'ingresso del rail degli attuatori, P5 il motore.
+- **Misura (S-LIN-04):** shunt R36 5 mΩ, poi INA180A2 **U7** (G = 50) con filtro R33/R34 10 Ω e 100 nF, poi R35 1 kΩ, C8 100 nF e lo Zener D11 da 3,3 V, fino all'**ADS1115 AIN0**. La sensibilità è ≈ 0,248 V/A: 7 A danno 1,74 V e 10 A 2,48 V. 12 A danno 2,98 V, al ginocchio di D11: la linearità è certa fino a ≈ 10–11 A (§5.1). Il LSB vale ≈ 0,5 mA e l'offset ≈ ±30 mA.
+- **Sequenza obbligatoria, solo firmware (S-LIN-06):**
+  1. enable spento;
+  2. attesa ≥ 20 ms;
+  3. commutazione di K3;
+  4. attesa ≥ 20 ms;
+  5. enable acceso.
 
-**REQ-EL-014** (Must, Assumed; *perimetro Confirmed, utente 2026-10-30*) — **Protezione dell'alimentazione principale: solo la logica; nessuna protezione sugli attuatori (Vmot compresa).** Perimetro deciso dall'utente: si protegge la **logica** (buck 12→5 V, bobine e LED dei relè, pilota di gate della pompa, ingresso switch di enabling, rete di gate della valvola e bobina di K3), **non i carichi**. *Schematico rev. 1:* il pilota di gate della pompa (collettore del TLP293 U2) è su `Vin`, non su `+12V` (scostamento in §5) (pompa, contatti dei relè ausiliari, motore e valvola). I carichi si proteggono **da firmware**: nessuna attuazione quando non si legge tensione (Vmot: `SIG_ACT_RAIL`; 12 V principale: vedi punto aperto in `schematic/a10_budget_alimentazione.md` §10). *Requisiti derivati (Assumed):* (a) la rete 12 V si divide in `+12V_IN` (grezza, carichi) e `+12V` (logica, a valle di PTC + Schottky + TVS); (b) logica: sopravvive a −16 V continui sull'ingresso e a 16 V continui, V_C < 36 V ai capi del TPS560430X (36 V operativi, 38 V assoluti) con l'impedenza serie conteggiata; (c) **Vmot senza alcuna protezione sulla scheda** (utente, 2026-10-30): bobina di K3 con D8 e collettore di U6 restano su Vmot, non protetti; (d) sovratensione e inversione su Vmot non sono coperte dalla scheda: ricadono su carichi, K3, U6 e sul fusibile a monte (accettato). *Acceptance:* [B] −16 V per 5 min sull'ingresso: la logica non assorbe e riparte; [B] V_C misurato sul pin VIN del buck con impulso di prova ≤ 36 V; [B] 16 V continui: TVS non conduce (I_R ≤ 1 µA a 18 V dichiarati); [B] con ingresso a 12 V la logica non scende sotto ≈ 11 V a 0,35 A. Dettaglio, calcoli e fonti: `schematic/a10_budget_alimentazione.md` §10.
+  Così i contatti di K3 non aprono né chiudono mai sotto carico; non c'è un interblocco hardware sul gate. Il timeout di manovra è ≈ 11 s per 152 mm, e la fine corsa si riconosce dal calo di corrente.
+- **Stato sicuro (S-LIN-07):** con GP2/GP3 flottanti o in reset U6 e Q4 sono spenti. Il motore resta senza corrente e K3 diseccitato, cioè in posizione "indietro", che senza corrente è irrilevante.
 
-**REQ-EL-015** (Must, Assumed; *scenario e criterio di successo Confirmed, utente 2026-11-04*) — **Sopravvivenza allo sgancio del BMS sotto carico.** Scenario (utente): il BMS della batteria servizi LFP si apre per **sovracorrente > 200 A** (inverter 2000 W più i carichi 12 V della cellula) mentre sul bus restano collegati **MPPT, DC-DC e inverter**. La scheda *shall* **sopravvivere senza danni permanenti**; *non* è richiesto che funzioni durante l'interruzione (utente). Dopo l'evento *shall* **ripartire da sola** quando il bus torna a 12–14,6 V, senza intervento (sostituzione di componenti o fusibili esclusa; il PTC può scattare e riarmarsi). *Requisiti derivati (Assumed):* (a) **impulso di apertura** (induttanza di cavi e carichi con ≈ 200 A interrotti): fino a ≈ 38 V per qualche ms sul bus, già coperto dal clamp di EL-002/EL-014; (b) **sovratensione sostenuta** con la batteria scollegata e le sorgenti ancora attive: livello e durata **(da congelare)**, dipendono dalla tensione a vuoto/OVP di MPPT e DC-DC (non note, OPEN-18); fino ad allora si usa come caso peggiore la linea di EL-014 (V_C < 36 V ai capi del buck) e si verifica che il **PTC e il TVS reggano la sovratensione sostenuta senza guastarsi** (il PTC scelto, V_max 24 V, va riletto contro questo caso: `schematic/a10_budget_alimentazione.md` §10.2); (c) **sottotensione/bus a zero** dopo lo sgancio: stato sicuro per sola rete passiva (REQ-SW-002), pompa, valvola e relè diseccitati; (d) **perimetro:** la logica (rete `+12V`) è nel perimetro; carichi e `Vmot` restano **non protetti** come in EL-014(c)(d) **finché l'utente non conferma** che "la scheda sopravvive" li include (OPEN-18). *Acceptance:* [B] impulso di prova a 38 V/ms sul bus (ingresso reale con sorgente a bassa impedenza): logica integra, nessun componente caldo anomalo; [B] sovratensione sostenuta al livello e per la durata congelati (OPEN-18): PTC e TVS integri, la scheda riparte al ritorno a 12–14,6 V; [B] bus a 0 V per ≥ 5 s con la pompa attiva: all'avvio pompa e valvola spente, nessuno stato non comandato. Fonti e calcoli: `schematic/a10_budget_alimentazione.md` §10 (da aggiornare dopo OPEN-18).
+Il punto debole sono i **contatti di K3**: il datasheet TE dà il rating DC induttivo solo a 24 VDC / 2 A, quindi la tenuta a 7 A non è dimostrata e poggia sulla sequenza del firmware (issue #10). Anche Q5 ha poco rame sul drain (issue #12).
 
-**REQ-EL-016** (Should, Assumed; *carichi Confirmed, utente 2026-11-18*) — **Uscita "Enable Switch"** (sul foglio `AUX_CMD` / `OUT_AUX`, ex segnale ausiliario): un contatto N.O. (relè K1, G6K-2F-Y, bobina 5 V su `+5V`) che comanda **LED** ed eventualmente un **relè di potenza esterno**, **limitato a I_max ≤ 1 A** (decisione utente 2026-11-18, in linea con i contatti del relè; richiesta iniziale < 2 A). Comando da PCA9536 **IO0** (`AUX_CMD`), uscita su CN1 (pin 1 = contatto da `Vin`, pin 2 = GND). *Limite:* i contatti reggono 1 A a 30 VDC; **il carico non deve superare 1 A** (corrente di bobina del relè esterno compresa); il ricircolo sulla bobina del relè esterno è a carico del relè esterno. *Stato sicuro (REQ-SW-002):* relè diseccitato a MCU/alimentazione spente, per sola rete passiva (R10 4,7 kΩ); dopo un reset della sola MCU o a bus I²C bloccato resta nell'ultimo stato (accettato, firmware scrive 0 all'avvio). *Acceptance:* [B] uscita spenta con GPIO flottante, in reset e a MCU spenta; [B] corrente commutata ≤ 1 A con il carico reale; [B] pull-in con `+5V` ≈ 4,7 V.
+*Se gli I/O passano per l'expander:* lo spegnimento resta nel firmware, senza un percorso indipendente dal bus. Il doppio guasto "bus bloccato + finecorsa difettoso" è accettato (Confirmed, utente 2026-10-22).
 
-**Ingresso IN-AUX2** (REQ-EL-009 e REQ-EL-008, definiti in [`../elettrica/frd.md`](../elettrica/frd.md)): copia del circuito IN-AUX1, sulla scheda idraulica.
+*Acceptance:* misura di corrente con fondo scala ≥ 12 A e risoluzione ≤ 100 mA; stallo e fine corsa riconosciuti dalla corrente. In più, [B] su 3 esemplari di K3:
+- caduta di tensione ai capi di NO e NC a 5 A e a 7 A;
+- temperatura del corpo dopo una corsa;
+- 1000 cicli avanti/indietro;
+- pull-in di K3 a −10 °C con la `Vmot` minima (operate max 8,4 V).
+
+**REQ-EL-005** (Must, Confirmed/Open) — **4 uscite a relè generiche, contatto N.O.** (Confirmed, utente 2026-10-14). Portata dei contatti e carichi per canale sono da definire (OPEN-13); se ≤ 2 A, si riusa lo stadio relè della rev. 1 (IM06 + BSS138) replicato quattro volte. Il 2026-10-26 l'utente ha spostato queste uscite sulla **scheda elettrica**; l'assegnazione formale del REQ (e di OPEN-13) all'`elettrica/frd.md` resta da fare. Sull'idraulica restano due relè dedicati: la telecamera (EL-012) e l'uscita "Enable Switch" (EL-016).
+
+**REQ-EL-010** (Must, Assumed) — Pilotaggio on/off della **pompa dell'acqua 12 V DC** (utente, 2026-10-26). Tipo, corrente e comando non sono misurati (NEW-1).
+
+*Come è fatto e perché:* interruttore **low-side** a N-MOSFET sul ritorno della pompa, gate pilotato da un fotoaccoppiatore, Schottky di ricircolo. È la stessa famiglia di circuito del pistone, già dimensionata. È on/off perché il PWM non è stato richiesto: lo spegnimento lento (τ ≈ 125 µs, 300–400 µs in tutto) non lo permetterebbe.
+
+*Caso di progetto* (Assumed): ≤ 5 A in marcia e ≤ 8 A di picco o stallo, a 10–14,6 V con picchi di rail fino a ≈ 38 V (REQ-EL-002). Oltre gli 8 A vanno rivisti shunt, MOSFET e connettori.
+
+*Stato sicuro:* con il GPIO in reset o flottante la pompa è spenta per sola rete passiva.
+
+*Rev. 1:* foglio [`a9`](schematic/a9_pompa.md): Q2 NCE6050KA, TLP293 U2, comando da GP14. Il collettore di U2 è su `Vin` (§5.1); il rame del drain è insufficiente sopra ≈ 5 A (issue #12).
+
+*Acceptance:*
+- [B] pompa spenta con il GPIO flottante, in reset e a MCU spenta;
+- [B] V_GS ≥ 9 V con il rail a 10 V e ≤ 13 V con il rail a 16 V;
+- [B] T_J stimata dalla ΔT del case < 125 °C a 60 °C ambiente, alla corrente di regime misurata;
+- [B] spegnimento senza V_DS oltre 40 V con il carico induttivo reale.
+
+**REQ-EL-011** (Must, Assumed) — **Misura della corrente della pompa** su shunt low-side con amplificatore, verso l'ADC.
+
+Serve a due cose (Assumed):
+- lo spegnimento per sovracorrente o stallo;
+- la **protezione a secco**: una pompa che gira senz'acqua assorbe meno, e il firmware la spegne.
+
+Le soglie si fissano dopo la misura della pompa. Non c'è un limite di corrente hardware; il fusibile è esterno, a monte, dimensionato sulla pompa (stessa logica del pistone, 2026-10-22).
+
+*Rev. 1:* R20 5 mΩ, INA180A2 U3 (G = 50), filtro 2 × 10 Ω + 100 nF, clamp 3,3 V, **ADS1115 U16 AIN2** (0x49, FSR ±4,096 V). La sensibilità è ≈ 0,248 V/A, con fondo scala di progetto ≈ 9,8 A a ≈ 2,43 V. L'ADC risolve 0,5 mA; il limite reale è l'offset dell'INA180, ≈ 30 mA. Il riferimento dell'INA180 non è Kelvin (issue #5).
+
+*Acceptance:*
+- [B] errore ≤ ±0,1 A su 0–8 A dopo calibrazione, contro un amperometro di riferimento;
+- [B] calo di corrente a secco distinguibile dal regime con la pompa reale;
+- [B] uscita ≤ 3,3 V con la pompa in stallo.
+
+**REQ-EL-012** (Must, Assumed) — **Uscita a relè per l'alimentazione della telecamera dello scarico delle grigie** (utente, 2026-10-26): contatto N.O., con l'alimentazione presa dal rail dell'attuatore. Corrente della telecamera e punto di presa non sono noti (OPEN-16).
+
+*Rev. 1 (S-AUX-01, S-AUX-03, S-AUX-04):*
+- **Relè:** **K2 Omron G6K-2F-Y DC5** (LCSC C47190), contatti da 1 A a 30 VDC, bobina 5 V sul `+5V`.
+- **Contatto:** COM su **`Vmot`**, uscita su **CN3** (pin 1 = contatto, pin 2 = GND). La telecamera è quindi accesa solo con il rail degli attuatori presente e non è protetta dalla scheda (EL-014).
+- **Pilota:** BSS138 Q3 con R18 1 kΩ e pull-down **R21 4,7 kΩ**; ricircolo D4 verso `+5V`; LED3 con R12 1,5 kΩ (≈ 2 mA).
+- **Comando:** `CAM_PWR_CMD` dal PCA9536 **IO1**.
+
+I contatti bastano se la telecamera assorbe ≲ 0,5 A compreso lo spunto. Il requisito ammetteva fino a 2 A (§5.1).
+
+*Stato sicuro:* relè diseccitato a MCU spenta e all'accensione dell'expander (S-AUX-05, §5.2).
+
+*Acceptance:*
+- [B] telecamera spenta con il GPIO flottante, in reset e a MCU spenta;
+- [B] contatto con il carico reale entro i limiti del relè;
+- [B] pull-in con `+5V` ≈ 4,7 V.
+
+**REQ-EL-013** (Must, Assumed) — **Due ingressi digitali opto-isolati** (utente, 2026-10-26): (a) presenza di tensione sul rail degli attuatori; (b) switch di enabling. Il requisito chiedeva lo stesso circuito degli IN-AUX (EL-009) e i requisiti di EL-008. Tensione e tipo dello switch non sono noti (OPEN-16).
+
+*Perché servono:*
+- **Rail degli attuatori:** il firmware **non attua** pistone e valvola se il rail manca (S-AUX-08). Per il 12 V principale non serve una lettura, perché senza `Vin` la logica è spenta.
+- **Switch di enabling:** l'utente ha deciso (S-AUX-08, R4) che **abilita la pompa** nel firmware. È un'abilitazione software, senza effetto sull'hardware.
+
+*Rev. 1:*
+- **(a) `SIG_ACT_RAIL` (S-AUX-07):** `Vmot` passa per R26 2,2 kΩ e accende il LED del TLP293 U5, con un 1N4148WS (D18) in antiparallelo. L'uscita ha il pull-up R25 12 kΩ, è attiva bassa quando il rail è presente, e va al PCA9536 **IO2**. La soglia stimata è ≈ 3 V; il rail spento deve scendere sotto ≈ 1 V.
+- **(b) `SIG_ENA_SW` (S-AUX-06):** lo switch è collegato fra `+12V` (CN2.2) e CN2.1, poi R5 2,2 kΩ e il LED di U1, con D19 in antiparallelo. L'uscita ha il pull-up R1 12 kΩ, è attiva bassa e va **direttamente su GP15** (motivo in `a8` §3), con TP9 sul segnale.
+
+Le soglie non sono quelle di EL-008: lo scostamento è accettato perché i segnali restano interni all'impianto (§5.1). Il cavo dello switch porta fuori dalla scheda il `+12V` della logica: un corto sul cavo fa scattare il PTC e spegne tutta la logica (§5.3).
+
+*Acceptance:*
+- [B] stato corretto con il rail presente/assente e lo switch aperto/chiuso;
+- [B] nessun falso stato durante le manovre di motore e valvola (rumore sul rail).
+
+**REQ-EL-014** (Must, Assumed; *perimetro Confirmed, utente 2026-10-30*) — **Protezione dell'alimentazione principale: solo la logica, nessuna protezione sugli attuatori (`Vmot` compresa).**
+
+Proteggere anche pompa e motori avrebbe richiesto componenti da decine di ampere. L'utente ha deciso di proteggere la **logica**: buck 12 → 5 V, bobine e LED dei relè, ingresso dello switch di enabling, reti di gate. I carichi si proteggono **dal firmware**: niente attuazione senza tensione letta (`SIG_ACT_RAIL` per `Vmot`; per il 12 V principale basta che la logica sia accesa, `a10` §1).
+
+*Requisiti derivati (Assumed):*
+- **(a)** La rete 12 V si divide in `Vin` (grezza, carichi) e `+12V` (logica, a valle di PTC, Schottky e TVS).
+- **(b)** La logica sopravvive a −16 V e a 16 V continui sull'ingresso, con V_C < 36 V ai capi del TPS560430X (36 V operativi, 38 V assoluti) contando l'impedenza serie.
+- **(c)** **`Vmot` non ha alcuna protezione sulla scheda** (utente, 2026-10-30): bobina di K3 con D8, collettore di U6, reti di gate della valvola e contatto di K2 restano non protetti.
+- **(d)** Sovratensione e inversione su `Vmot` ricadono su carichi, K3, U6 e sul fusibile a monte (accettato).
+
+*Rev. 1:* catena U18 PTC → D20 SS14 → TVS, in [`a10`](schematic/a10_budget_alimentazione.md) §2. Il pilota di gate della pompa (collettore di U2) è su `Vin` e non sulla logica protetta (§5.1).
+
+*Acceptance:*
+- [B] −16 V per 5 min sull'ingresso: la logica non assorbe corrente e poi riparte;
+- [B] V_C misurata sul pin VIN del buck con l'impulso di prova ≤ 36 V;
+- [B] con 16 V continui il TVS non conduce (I_R ≤ 1 µA a 18 V dichiarati);
+- [B] con 12 V in ingresso la logica non scende sotto ≈ 11 V a 0,35 A.
+
+**REQ-EL-015** (Must, Assumed; *scenario e criterio di successo Confirmed, utente 2026-11-04*) — **Sopravvivenza allo sgancio del BMS sotto carico.**
+
+*Lo scenario (utente).* Il BMS della batteria LFP si apre per **sovracorrente > 200 A** (inverter da 2000 W più i carichi 12 V della cellula), mentre sul bus restano **MPPT, DC-DC e inverter**.
+
+*Che cosa si chiede.* La scheda *shall* **sopravvivere senza danni permanenti**; non deve funzionare durante l'interruzione. Quando il bus torna a 12–14,6 V *shall* **ripartire da sola**, senza sostituire componenti o fusibili; il PTC può scattare e riarmarsi.
+
+*Requisiti derivati (Assumed):*
+- **(a) Impulso di apertura:** fino a ≈ 38 V per qualche ms, coperto dal clamp di EL-002/EL-014.
+- **(b) Sovratensione sostenuta** con la batteria scollegata e le sorgenti attive: livello e durata dipendono dalla tensione a vuoto e dall'OVP di MPPT e DC-DC (OPEN-18). Per la rev. 1 è **garantita fino a 24 V**, il V_max del PTC, e solo per la logica (Confirmed, §5.1).
+- **(c) Bus a zero dopo lo sgancio:** stato sicuro per sola rete passiva (REQ-SW-002).
+- **(d) Perimetro:** carichi e `Vmot` restano non protetti, come in EL-014, finché l'utente non dice se "la scheda sopravvive" li comprende (OPEN-18).
+
+*Acceptance:*
+- [B] impulso di prova a 38 V per qualche ms sul bus, con sorgente a bassa impedenza: logica integra, nessun componente anomalo caldo;
+- [B] sovratensione sostenuta al livello e per la durata congelati: PTC e TVS integri, ripartenza al ritorno a 12–14,6 V;
+- [B] bus a 0 V per ≥ 5 s con la pompa attiva: alla ripartenza pompa e valvola spente, nessuno stato non comandato.
+
+Calcoli: `a10` §2.
+
+**REQ-EL-016** (Should, Assumed; *carichi Confirmed, utente 2026-11-18*) — **Uscita "Enable Switch"**: un contatto N.O. che comanda **LED** ed eventualmente un **relè di potenza esterno**, **limitato a I_max ≤ 1 A** (decisione utente del 2026-11-18). La richiesta iniziale era < 2 A; il limite di 1 A segue la portata dei contatti del relè montato. La corrente della bobina del relè esterno va contata nel carico, e il suo diodo di ricircolo sta sul relè esterno, non sulla scheda.
+
+*Rev. 1 (S-AUX-02):*
+- **Relè:** **K1**, uguale a K2 (G6K-2F-Y, bobina 5 V sul `+5V`).
+- **Contatto:** COM su **`Vin`**, uscita su **CN1** (pin 1 = contatto, pin 2 = GND).
+- **Pilota:** Q1 BSS138 con R9 1 kΩ e pull-down **R10 4,7 kΩ**; ricircolo D2; LED1 ("AUX") con R4 1,5 kΩ.
+- **Comando:** dal PCA9536 **IO0**. Sul foglio la rete si chiama ancora `AUX_CMD` / `OUT_AUX`: il nome va allineato (§5.4, R1).
+
+*Stato sicuro:* relè diseccitato a MCU o alimentazione spente, per sola rete passiva. Dopo un reset della sola MCU resta nell'ultimo stato (§5.2).
+
+*Acceptance:*
+- [B] uscita spenta con il GPIO flottante, in reset e a MCU spenta;
+- [B] corrente commutata ≤ 1 A con il carico reale;
+- [B] pull-in con `+5V` ≈ 4,7 V.
+
+**Ingresso IN-AUX2** (REQ-EL-009 e REQ-EL-008, definiti in [`../elettrica/frd.md`](../elettrica/frd.md)): previsto sull'idraulica come copia di IN-AUX1, **non realizzato nella rev. 1**. Il segnale è diventato l'uscita "Enable Switch" (EL-016).
 
 ### 1.2 Interfaccia / protocollo
 
-**REQ-IF-001** (Must, Confirmed) — IMU accelerometro + magnetometro su I²C, con driver **ESPHome nativo** (vincolo, Confirmed 2026-10-22). Precisione richiesta (Confirmed, utente 2026-10-22): **assetto (roll/pitch) ≤ 1°; heading del camper ≤ 5°**.
-*Rationale:* assetto per il livellamento con i cunei; heading del camper dal magnetometro. Il magnetometro resta (decisione utente).
-*Note (Assumed):* ±5° di heading in un veicolo con scocca in acciaio, batteria e carichi induttivi richiede calibrazione hard-iron/soft-iron a camper montato, compensazione dell'inclinazione con l'accelerometro e un magnetometro lontano da relè, motori e cavi di corrente (eventuale scheda satellite su I²C). Il componente ESPHome fornisce solo campo grezzo e heading semplice: calibrazione e compensazione sono a carico del firmware. MPU-6050 e HMC5883L esclusi per ciclo di vita (NRND / dismesso 2016; fonti deboli, distributori e forum).
-*Posizione (Confirmed, utente 2026-10-22):* magnetometro **sulla scheda idraulica (Confirmed, utente 2026-10-26: IMU e magnetometro sull'idraulica), in un angolo lontano da relè, motori e cavi di corrente**; vincoli di layout (distanze Assumed) nel foglio a7.
-*Componenti (Congelati, utente 2026-10-22):* ST LSM6DSOX (IMU, U23; sostituisce l'LSM6DSO) e MEMSIC MMC5983MA (magnetometro); circuito Proposto in [`schematic/a7_imu_magnetometro.md`](schematic/a7_imu_magnetometro.md).
-*Acceptance:* [B] roll e pitch entro ±1° rispetto a un riferimento (livella digitale) su camper fermo; [B] heading entro ±5° rispetto a una bussola di riferimento dopo calibrazione, con carichi spenti e accesi.
+**REQ-IF-001** (Must, Confirmed) — **IMU (accelerometro) e magnetometro su I²C**, con driver **ESPHome nativo** (vincolo Confirmed, 2026-10-22). Precisione richiesta (Confirmed, utente 2026-10-22): **assetto (roll/pitch) ≤ 1°, heading del camper ≤ 5°**.
 
-**REQ-IF-002** (Must, Confirmed) — Ricevitore GPS su UART. Unità **esterna** su connettore a 4 poli passo 2,5 mm: 2 alimentazione + TX/RX (Confirmed, utente 2026-10-22). Da definire: serie del connettore, modello, tensione di alimentazione e livelli logici, baud rate e protocollo.
-*Scheda (Confirmed, utente 2026-10-26):* GPS sulla scheda idraulica; UART del C6 da verificare (REQ-SW-001).
+L'assetto serve al livellamento con i cunei; l'heading dice l'orientamento del camper. In un veicolo con scocca d'acciaio, batteria e carichi induttivi, ±5° di heading richiedono:
+- calibrazione hard-iron/soft-iron a camper montato;
+- compensazione dell'inclinazione con l'accelerometro;
+- un magnetometro lontano da relè, motori e cavi di corrente.
 
-**REQ-IF-003** (Must, Confirmed) — Livello serbatoio acque chiare da sender resistivo a galleggiante tipo automotive, **0–190 Ω**, verso massa.
-*Rationale:* scelta utente. *Acceptance:* lettura monotona su tutta la corsa; errore ≤ ±5 % fondo scala dopo taratura a 3 punti (vuoto, metà, pieno) — soglia Assumed.
-Note: verso della caratteristica (0 Ω = vuoto o pieno) da verificare sul pezzo (OPEN-15); eccitazione sezionabile e fondo scala ADC ≤ 2,45 V (riuso rev. 1).
-*Interfaccia (Confirmed, utente 2026-10-15):* connettore JST XH. *Circuito provvisorio (Assumed, rev. 2026-10-17):* misura ratiometrica con INA219 (V_bus / I_shunt, eccitazione impulsata da GPIO, ≈ 4–10 mA; errore atteso 1,5 % FS p95 dai limiti del datasheet) con protezione a valle del nodo di lettura e offset opzionale (Rb, non popolata), in [`schematic/a4_serbatoio_chiare.md`](schematic/a4_serbatoio_chiare.md). INA219 verificato sul datasheet TI Rev. G. **Nessuna rete di clamp sul nodo del livello: scostamento dalla convenzione accettato (Confirmed, utente 2026-10-17); tenuta a 24 V per il rating dell'INA219 (26 V).**
+Il componente ESPHome dà solo il campo grezzo: calibrazione e compensazione sono nel firmware. MPU-6050 e HMC5883L sono stati esclusi per il ciclo di vita (NRND e dismesso nel 2016; fonti deboli).
 
-**REQ-IF-004** (Must, Confirmed) — Sensore di temperatura montato sul serbatoio acque chiare: **Maxim/ADI DS18B20, 1-Wire (Confirmed, utente 2026-10-15)**, connettore JST XH. Cablaggio a 3 fili (VDD, DQ, GND) (Assumed: il modo parassita è escluso). **VDD collegato direttamente al 3V3, senza protezione da guasto: rischio accettato (Confirmed, utente 2026-10-15)**; un guasto > 3,6 V sul filo VDD retroalimenta il 3V3. Scopo e range operativo ancora da definire (OPEN-05). Circuito in `a4_serbatoio_chiare.md` (Assumed).
-*Acceptance:* [B] il sensore è rilevato dal firmware e legge la temperatura ambiente entro ±1 °C di un riferimento; [B] 24 V continui per 5 min su DQ senza danno (VDD escluso, vedi a4); [B] lettura stabile con il cavo reale.
+*Posizione* (Confirmed, utente 2026-10-22 e 2026-10-26): sulla scheda idraulica, con il magnetometro in un angolo lontano da relè, motori e cavi di corrente. *Componenti* (congelati, utente 2026-10-22): ST **LSM6DSOX** (U13) e MEMSIC **MMC5983MA** (U11). Realizzazione e distanze: [`a7`](schematic/a7_imu_magnetometro.md) (S-IMU-01…03).
 
-**REQ-IF-009** (Must, Open) — Interfaccia verso comando remoto in cabina per lo scarico serbatoi (lato remoto: ESP8266/RP2040). Proposta in OPEN-07.
+*Acceptance:*
+- [B] roll e pitch entro ±1° rispetto a una livella digitale, a camper fermo;
+- [B] heading entro ±5° rispetto a una bussola di riferimento dopo la calibrazione, con i carichi spenti e accesi.
 
-**REQ-IF-011** (Must, Open) — Ingresso dedicato per la sonda di pieno del serbatoio acque grigie, oggi collegata al morsetto 13 ("WASTE WATER TANK", 2 poli) del CBE DS300. Funzione: rilevare in HA il serbatoio grigie pieno. Tipo di sonda e livelli elettrici **non noti**: il manuale CBE PC100/PC200/DS300 la descrive solo come "tank probe with screws SS/P" (sonda a viti, segnalazione di pieno), senza tensione di eccitazione, polarità, soglia né corrente ([manuale](https://camperforum.nl/handleidingen/cbe/CBE_PC100_PC200_DS300_EN.pdf), copia di terzi del manuale CBE; un forum di camperisti ([camperonline](https://www.camperonline.it/forum/tecnica/cellula-abitativa/sensore-acque-grigie-dubbio-collegamento/233577), fonte debole) conferma 2 fili con faston, rilevazione per continuità attraverso l'acqua). Si assume sonda **conduttiva a due elettrodi** (Assumed). Se la sonda resta anche sul DS300 (parallelo) o viene spostata: da decidere (OPEN-14).
-*Circuito provvisorio (Assumed, 2026-10-15):* eccitazione impulsata da GPIO (10 ms/5 s), partitore + lettura (aggiornato 2026-10-28: **ADS1115 U16, canale A3, PGA ±4,096 V**; `GRY_DRV` su GP4), protezione di campo (Rp + clamp, ritorno B con 2,2 kΩ), stato sicuro per pull-down; schema e ipotesi H1–H5 in [`schematic/a3_sonda_grigie.md`](schematic/a3_sonda_grigie.md). Soglia "pieno" proposta R_w ≈ 24 kΩ (V = 2,0 V, con R8 = 2,2 kΩ), non misurata.
-*Acceptance:* [B] stato "pieno" con sonda immersa nell'acqua del serbatoio e "vuoto" con sonda asciutta; [B] 24 V e −16 V continui sull'ingresso per 5 min senza danno; [B] corrente di eccitazione ≤ 0,2 mA. Soglie da confermare dopo OPEN-14.
+**REQ-IF-002** (Must, Confirmed) — **Ricevitore GPS su UART**, unità **esterna** su un connettore a 4 poli passo 2,5 mm: due poli di alimentazione più TX/RX (Confirmed, utente 2026-10-22). Sta sulla scheda idraulica (Confirmed, 2026-10-26).
+
+*Rev. 1 (S-GPS-01):*
+- **Connettore:** U9 JST B4B-XH-A.
+  - Pin 1 = +5 V; pin 4 = GND.
+  - Pin 2 = RX del modulo, da GP16 (TX del C6).
+  - Pin 3 = TX del modulo, verso GP17 (RX del C6).
+- **Modulo:** GY-NEO6MV2 (NEO-6M), indicato ma non verificato: tensione e livelli a 3,3 V vanno confermati sul pezzo; baud e protocollo sono da definire.
+- **PCB:** il footprint di U9 è sbagliato (§5.1, issue #11).
+
+*Acceptance:* [B] fix con il modulo reale alimentato dal `+5V`.
+
+**REQ-IF-003** (Must, Confirmed) — **Livello del serbatoio delle acque chiare** da un sender resistivo a galleggiante di tipo automotive, **0–190 Ω** verso massa (scelta dell'utente). Il verso della caratteristica (0 Ω = vuoto o pieno) va verificato sul pezzo (OPEN-15). Connettore richiesto: JST XH (Confirmed, utente 2026-10-15).
+
+*Rev. 1:* foglio [`a4`](schematic/a4_serbatoio_chiare.md) (S-CLN-01…03, S-CLN-05). Invece di stabilizzare l'eccitazione, che arriva da un GPIO ed è incerta di ±0,3 V, la si misura: un **INA219** legge corrente e tensione sul sender e il rapporto dà la resistenza (scelta dell'utente del 2026-10-17). L'errore atteso, dai limiti del datasheet TI Rev. G, è 1,5 % del fondo scala (p95) senza taratura.
+
+Due scostamenti, entrambi accettati:
+- **Nessuna rete di clamp sul nodo del livello** (Confirmed, utente 2026-10-17). La tenuta a 24 V poggia sul rating di 26 V dell'INA219.
+- **Connettore:** CN4 è un morsetto a vite invece di un JST XH (§5.1).
+
+*Acceptance:* lettura monotona su tutta la corsa; errore ≤ ±5 % del fondo scala dopo la taratura a tre punti (vuoto, metà, pieno); la soglia è Assumed.
+
+**REQ-IF-004** (Must, Confirmed) — **Temperatura del serbatoio delle acque chiare** con un **Maxim/ADI DS18B20 1-Wire** (Confirmed, utente 2026-10-15), cablato a tre fili (VDD, DQ, GND; Assumed: il modo parassita è escluso). Lo scopo e il range sono ancora da definire (OPEN-05).
+
+**VDD è collegato direttamente al 3V3, senza protezione** (rischio accettato, Confirmed, utente 2026-10-15): un guasto oltre 3,6 V sul filo VDD retroalimenta il 3V3.
+
+*Rev. 1 (S-CLN-04):*
+- DQ va su GP20 con il pull-up R53 da 4,7 kΩ, senza resistore serie né clamp (§5.1);
+- connettore U10 JST B3B-XH-A: 1 = GND, 2 = DQ, 3 = VDD.
+
+*Acceptance:*
+- [B] sensore rilevato dal firmware, temperatura ambiente entro ±1 °C di un riferimento;
+- [B] 24 V continui per 5 min su DQ senza danno (non applicabile nella rev. 1, §5.1);
+- [B] lettura stabile con il cavo reale.
+
+**REQ-IF-009** (Must, Open) — Interfaccia verso un **comando remoto in cabina** per lo scarico dei serbatoi; lato remoto ESP8266/RP2040. Proposta in OPEN-07 (§4). **Fuori perimetro nella rev. 1.**
+
+**REQ-IF-011** (Must, Open) — **Ingresso per la sonda di pieno del serbatoio delle grigie**, oggi collegata al morsetto 13 ("WASTE WATER TANK", 2 poli) del CBE DS300. Serve a vedere in Home Assistant il serbatoio pieno.
+
+Il manuale CBE PC100/PC200/DS300 descrive la sonda solo come "tank probe with screws SS/P", senza tensione, polarità, soglia o corrente ([manuale](https://camperforum.nl/handleidingen/cbe/CBE_PC100_PC200_DS300_EN.pdf), copia di terzi). I forum ([camperonline](https://www.camperonline.it/forum/tecnica/cellula-abitativa/sensore-acque-grigie-dubbio-collegamento/233577), fonte debole) parlano di due fili con faston e di rilevazione per continuità attraverso l'acqua. Si assume quindi una **sonda conduttiva a due elettrodi** (Assumed). Se la sonda verrà spostata sulla scheda o resterà anche sul DS300 è da decidere (OPEN-14).
+
+*Rev. 1:* foglio [`a3`](schematic/a3_sonda_grigie.md) (S-GRY-01…05):
+- partitore eccitato a impulsi da GP4, ≈ 50 ms ogni 5 s;
+- lettura sull'ADS1115 AIN3 con PGA ±4,096 V;
+- protezione di campo con R3 e la clamp D1, e R8 da 2,2 kΩ sul ritorno;
+- stato sicuro per pull-down.
+
+La soglia proposta per "pieno" è R_w ≈ 23,5 kΩ (2,0 V), non misurata.
+
+*Acceptance:*
+- [B] "pieno" con la sonda immersa nell'acqua del serbatoio e "vuoto" con la sonda asciutta;
+- [B] 24 V e −16 V continui sull'ingresso per 5 min senza danno;
+- [B] corrente di eccitazione ≤ 0,2 mA.
+
+Le soglie si confermano dopo OPEN-14.
+
+**REQ-IF-013** (Could, Assumed) — **Interfaccia CAN** (richiesta utente del 2026-10-28).
+
+*Le risposte dell'utente (2026-10-28, Confirmed, S-CAN-01):*
+- **bus privato** fra nodi dell'utente, senza collegamento al CAN del veicolo né a reti di terzi;
+- il nodo trasmette e riceve;
+- **250–500 kbit/s** su cavo **fino a 10–20 m**;
+- **massa comune, senza isolamento**.
+
+*Requisiti derivati (Assumed):*
+- **Per la lunghezza e la velocità:** un transceiver automotive con buona immunità EMC, e CAN classico, perché il TWAI del C6 non fa CAN-FD.
+- **Livelli e alimentazione:** livelli logici a 3,3 V verso il C6.
+- **Protezione:** contro guasti verso il +12 V del camper (≥ ±24 V auspicabile) e contro l'ESD.
+- **Timeout di dominante:** un TXD bloccato basso non deve bloccare il bus.
+- **Configurazione:** modo silenzioso o standby impostato con una resistenza; terminazione 120 Ω selezionabile a saldatura, perché la scheda può essere nodo intermedio o terminale.
+
+*Rev. 1:*
+- **Transceiver (S-CAN-02):** **TI TCAN1042HVDRQ1** (U14, scelto dall'utente il 2026-10-28, dati mono-fonte in `components.md`), con VCC sul `+5V` e VIO sul 3V3. STB è a massa, quindi è sempre in modo normale. TXD viene da **GP21**, che al reset ha il pull-up e tiene il bus recessivo; RXD va su **GP22**. Il timeout di dominante è di 1,2–3,8 ms; la tenuta ai guasti sul bus è di ±70 V e l'ESD di ±16 kV.
+- **Terminazione (S-CAN-03):** **R56** da 120 Ω fra CANH e CANL, a saldatura (§5.1).
+- **Connettore (S-CAN-04):** **CN6** KF2EDGR 2,54 mm a 3 poli: 1 = CANL, 2 = CANH, 3 = GND. Non ci sono TVS né choke sul connettore.
+- **Firmware:** ESPHome `esp32_can` supporta il C6.
+
+*Aperti:* il protocollo applicativo, il numero di nodi e la topologia.
+
+*Acceptance:*
+- [B] frame scambiati con un secondo nodo a 250 e 500 kbit/s su 20 m di cavo reale, senza errori di bus per 10 min;
+- [B] bus recessivo durante reset e boot;
+- [B] 24 V continui su CANH/CANL per 5 min senza danno (soglia Assumed);
+- [B] con TXD forzato basso il transceiver rilascia il bus entro il timeout di dominante.
 
 ## 2. Punti aperti
 
 | ID | Domanda | Requisiti |
 |---|---|---|
-| OPEN-04 | Nessun datasheet con correnti trovato (verifica 2026-10-14). **Da misurare sulle unità reali a 10 V e 12 V:** corrente a vuoto/carico/stallo e comportamento ai finecorsa di valvola e pistone; cablaggio valvola (schema utente: nero −, rosso apre, blu chiude, da verificare con multimetro; il motore si ferma a fine corsa?; fail-safe); modello definitivo del pistone (con finecorsa interni, Confirmed 2026-10-14; il VEVOR è solo un candidato) e sua corrente di stallo. **Misura utente 2026-10-28 (pistone):** 0,6 A a vuoto, 1,5 A con un carico meccanico molto superiore a quello d'uso, targa 5 A max; **a 12 V, letti dal display di un alimentatore da banco** (valore medio: lo spunto non è catturato). Non note: prova a 10 V, picco di spunto, corrente di stallo vera (**l'utente non può misurarli, 2026-10-28**: da registrare in situ con la catena shunt + INA180 della scheda, firmware con log del picco; fino ad allora vale la targa 5 A come limite dichiarato e restano il caso di progetto Assumed e la soglia 7 A) | EL-003, EL-004 |
-| OPEN-05 | Sensore temperatura serbatoio: tipo chiuso 2026-10-15 (DS18B20). Resta: scopo (solo monitoraggio / avviso antigelo / azione automatica?), lunghezza del cavo (~~VDD protetto da 24 V~~: deciso, nessuna protezione) | IF-004 |
-| OPEN-07 | Interfaccia comando cabina — vedi §4. **Premessa superata il 2026-10-26:** l'RS485 è ora sull'elettrica e le schede non hanno link; il comando cabina potrebbe essere un nodo Zigbee (ESP32-C6/H2 con ESPHome) sulla stessa rete, o Wi-Fi | IF-009 |
-| OPEN-13 | 4 relè generici: carichi previsti per canale, corrente/tensione contatti, solo 12 V DC o anche 230 V AC, assorbimento bobine | EL-005 |
-| OPEN-14 | Sonda grigie (morsetto 13 DS300): da misurare con multimetro sul DS300 reale — tensione a vuoto fra i due poli (DC/AC, polarità), corrente di corto, resistenza della sonda in aria e immersa/sporca; sonda spostata sulla board o in parallelo al DS300? | IF-011 |
-| OPEN-15 | Sender livello chiare: da misurare con multimetro sul pezzo reale — resistenza a vuoto e a pieno (verso: 0 Ω = vuoto o pieno?), 2 fili o corpo a massa, corrente massima tollerata, lunghezza cavo | IF-003 |
-| OPEN-16 | Telecamera scarico grigie e ingressi attuatori: corrente della telecamera; punto di presa dell'alimentazione sull'attuatore lineare (a monte o a valle del suo pilota); tensione/tipo dello switch di enabling; logica fra switch e presenza rail (il firmware deve rifiutare i comandi a rail assente?) | EL-012, EL-013 |
-| NEW-1 | **Pompa** — requisiti scritti il 2026-10-26 (EL-010, EL-011, tutti Assumed). Resta da **misurare sulla pompa reale** a 10 V e 12 V: modello e tipo (12 V DC a membrana?), corrente a vuoto/regime/spunto/stallo, corrente a secco (per la soglia di protezione), pressostato interno sì/no (cambia la corrente a pompa ferma), on/off o PWM (il circuito supporta solo on/off), connettore e fusibile | EL-010, EL-011 |
-| OPEN-18 | **Sgancio BMS (EL-015):** (1) tensione a vuoto e soglia di sovratensione (OVP) di MPPT e DC-DC con la batteria scollegata, e loro tempo di reazione: decidono livello e durata della sovratensione sostenuta da sopportare; (2) il BMS apre solo il lato scarica o l'intero bus? (3) "la scheda sopravvive" include carichi e `Vmot` (oggi non protetti per scelta, EL-014) o solo la logica? | EL-015, EL-014, EL-002 |
+| OPEN-04 | **Da misurare sulle unità reali a 10 V e 12 V:** corrente a vuoto, sotto carico e in stallo, e comportamento ai finecorsa di valvola e pistone; cablaggio della valvola (schema utente: nero −, rosso apre, blu chiude, da verificare col multimetro; il motore si ferma a fine corsa?); modello definitivo del pistone, con finecorsa interni (Confirmed 2026-10-14; il VEVOR è solo un candidato). **Misura utente del 2026-10-28 (pistone):** 0,6 A a vuoto, 1,5 A con un carico molto superiore all'uso, targa 5 A max, a 12 V dal display dell'alimentatore (valore medio). Spunto, stallo e prova a 10 V non sono misurabili dall'utente: si registreranno in situ con la catena shunt + INA180 e un log del picco nel firmware. Fino ad allora valgono il caso di progetto e la soglia di 7 A | EL-003, EL-004 |
+| OPEN-05 | Temperatura del serbatoio: tipo chiuso il 2026-10-15 (DS18B20). Resta: scopo (solo monitoraggio, avviso antigelo, azione automatica?) e lunghezza del cavo (~~VDD protetto da 24 V~~: deciso, nessuna protezione) | IF-004 |
+| OPEN-07 | Interfaccia del comando in cabina, vedi §4. La premessa è superata dal 2026-10-26: l'RS485 è sull'elettrica e le schede non sono collegate fra loro; il comando potrebbe essere un nodo Zigbee (ESP32-C6/H2 con ESPHome) sulla stessa rete, o Wi-Fi | IF-009 |
+| OPEN-13 | 4 relè generici: carichi previsti per canale, corrente e tensione dei contatti, solo 12 V DC o anche 230 V AC, assorbimento delle bobine | EL-005 |
+| OPEN-14 | Sonda delle grigie (morsetto 13 del DS300): da misurare con il multimetro sul DS300 reale la tensione a vuoto fra i due poli (DC o AC, polarità), la corrente di corto e la resistenza della sonda in aria, immersa e sporca; sonda spostata sulla scheda o in parallelo al DS300? | IF-011 |
+| OPEN-15 | Sender del livello delle chiare, da misurare sul pezzo reale: resistenza a vuoto e a pieno (0 Ω = vuoto o pieno?), due fili o corpo a massa, corrente massima tollerata, lunghezza del cavo | IF-003 |
+| OPEN-16 | Telecamera dello scarico e ingressi degli attuatori: corrente della telecamera; punto di presa dell'alimentazione sull'attuatore (a monte o a valle del suo pilota); tensione e tipo dello switch di enabling. Deciso: lo switch abilita la pompa nel firmware, e il firmware non attua pistone e valvola a rail assente | EL-012, EL-013 |
+| NEW-1 | **Pompa:** requisiti scritti il 2026-10-26 (EL-010, EL-011, Assumed). Resta da **misurare sulla pompa reale** a 10 V e 12 V: modello e tipo (12 V DC a membrana?), corrente a vuoto, a regime, di spunto, di stallo e a secco, presenza di un pressostato interno (cambia la corrente a pompa ferma), connettore e fusibile | EL-010, EL-011 |
+| OPEN-18 | **Sgancio del BMS (EL-015):** (1) tensione a vuoto e soglia di sovratensione (OVP) di MPPT e DC-DC con la batteria scollegata, e loro tempo di reazione; (2) il BMS apre solo il lato scarica o tutto il bus? (3) "la scheda sopravvive" comprende anche carichi e `Vmot`, oggi non protetti per scelta (EL-014), o solo la logica? | EL-015, EL-014, EL-002 |
 
-## 3. Registro assunzioni
+## 3. Registro delle assunzioni
 
-- Correnti di valvola (0,5 A run / 2 A picco) e pistone (5 A run / 10 A stallo): ipotesi di caso peggiore, non da datasheet (EL-003, EL-004, OPEN-04). Il rapporto fra i due fondo scala (2,5 A vs 12 A) suggerisce due canali di misura separati: **deciso dall'utente il 2026-10-14 (Confirmed)**, f.s. 2,5 A (valvola) e 12 A (pistone). Catena in `docs/components.md` sez. A2 (Proposto).
-- Pistone, misura utente 2026-10-28: 0,6 A a vuoto, 1,5 A sotto carico superiore all'uso, targa 5 A max. **Dato misurato; il caso di progetto 5 A run / 10 A stallo resta Assumed** finché l'utente non conferma di abbassarlo (stallo e spunto non misurati).
-- Pompa (EL-010, EL-011): I_run ≤ 5 A, I_stallo ≤ 8 A, on/off, fondo scala misura 9,8 A: **ipotesi di progetto, non misurate né da datasheet** (nessuna pompa identificata). Dimensionamento in `schematic/a9_pompa.md`.
+- **Correnti di valvola e pistone.** Valvola 0,5 A in marcia e 2 A di picco; pistone 5 A in marcia e 10 A di stallo. Sono ipotesi di caso peggiore, non da datasheet (OPEN-04). Il rapporto fra i due fondo scala ha portato a **due canali di misura separati**, da 2,5 A e da 12 A (Confirmed, utente 2026-10-14).
+- **Misura sul pistone (2026-10-28).** I valori misurati sono più bassi del caso di progetto, che resta Assumed finché l'utente non decide di abbassarlo, perché spunto e stallo non sono misurati.
+- **Pompa.** ≤ 5 A in marcia, ≤ 8 A di stallo, on/off, fondo scala 9,8 A: sono ipotesi di progetto, perché nessuna pompa è stata ancora identificata (NEW-1).
 
-## 4. Proposta OPEN-07 — interfaccia comando cabina
+## 4. Proposta per OPEN-07: comando in cabina
 
-| Opzione | Cavo | Pro | Contro |
-|---|---|---|---|
-| **A. RS485 condiviso con SDM120** (remote = slave Modbus) | 4 fili: +12 V, GND, A, B | Nessun transceiver aggiuntivo sulla board; differenziale, robusto su cavi lunghi | Guasto sul cavo cabina blocca anche la lettura SDM120; latenza legata al polling |
-| B. RS485 dedicato | 4 fili | Isola i due bus | Secondo transceiver e UART (UART già contesi, OPEN-09) |
-| C. Solo Wi-Fi (ESP8266 → HA) | 2 fili (alimentazione) | Cablaggio minimo | Comando di scarico dipende da Wi-Fi e HA |
-| D. Discreti 12 V (pulsanti + LED, nessun MCU nel remote) | ~6 fili | Massima semplicità, nessun firmware remoto | Più fili, ingressi/uscite in più sulla board |
+La proposta originale confrontava quattro soluzioni per il comando in cabina:
 
-Raccomandazione: **A** — coerente con REQ-IF-010 (bus estendibile): il comando cabina è uno slave come gli altri.
+| Opzione | Cavo | Esito |
+|---|---|---|
+| A. Slave Modbus sull'RS485 dell'SDM120 | 4 fili | Raccomandata allora |
+| B. RS485 dedicato | 4 fili | Secondo transceiver e UART |
+| C. Solo Wi-Fi verso Home Assistant | 2 fili | Il comando dipende da Wi-Fi e HA |
+| D. Pulsanti e LED a 12 V | ≈ 6 fili | Più I/O sulla scheda |
 
-## 5. Scheda realizzata (rev. 1): scostamenti dai requisiti
+La raccomandazione era la **A**, coerente con REQ-IF-010. Dal 2026-10-26 però l'RS485 sta sulla scheda elettrica e le due schede non sono collegate. Oggi l'alternativa più naturale è un nodo Zigbee in cabina sulla stessa rete. La decisione è aperta e la rev. 1 non prevede nulla (IF-009 fuori perimetro).
 
-Riferimento: schematico EasyEDA "Hydronic System" V1.0 (PDF del 2026-11-04 in questa cartella, riletto dal vivo con l'MCP il 2026-12-10: stessi componenti, valori e collegamenti), distinta del 2026-11-05, pick&place del 2026-11-06.
+## 5. Scheda realizzata (rev. 1)
+
+### 5.1 Scostamenti dai requisiti
+
+Per ogni scostamento fra i requisiti e lo schematico realizzato, la tabella riporta la decisione presa o da prendere.
 
 | REQ | Scostamento | Decisione |
 |---|---|---|
 | IF-002 | Il requisito chiede un connettore a 4 poli passo 2,5 mm (JST XH); il footprint di U9 è quello del modulo NEO-6M (4 pin passo 2,54 mm, foro 0,91 mm, 4 fori Ø 3,1 mm per il fissaggio del modulo). | Open (issue #11) |
-| IF-003 | Connettore **JST XH** richiesto; il sender è su **CN4** (morsetto a vite KF2EDGR 2 poli 2,54 mm). | Accettato (C) |
-| IF-004 | 24 V su DQ senza danno: il DQ non ha protezione (nessun resistore serie né clamp); un guasto > 3,6 V arriva al GPIO e al 3V3. | Rischio accettato (C); acceptance 24 V su DQ non applicabile |
+| IF-003 | Connettore **JST XH** richiesto; il sender è su **CN4**, morsetto a vite KF2EDGR a 2 poli, passo 2,54 mm. | Accettato (C) |
+| IF-004 | 24 V su DQ senza danno: il DQ non ha protezione (nessun resistore serie né clamp); un guasto oltre 3,6 V arriva al GPIO e al 3V3. | Rischio accettato (C); acceptance 24 V su DQ non applicabile |
 | IF-013 | Terminazione R56 a saldatura (non a jumper); nessun modo silenzioso (STB a GND); CN6 a 3 poli (CANL, CANH, GND). | Accettato (C) |
 | IF-013 | La terminazione doveva essere **non popolata di default**; R56 è nella distinta e nel pick&place, quindi è montata in produzione. Va dissaldata se la scheda non è un nodo terminale. | Open (rilevato il 2026-12-10) |
+| EL-003 | Il requisito ipotizzava un interblocco hardware fra rosso e blu; l'interblocco è solo nel firmware. Accenderli insieme alimenta i due fili di comando della valvola, senza cortocircuito. | Assumed (specifica congelata): da confermare |
 | EL-005 / EL-012 | "≤ 2 A, stadio IM06": realizzato con relè Omron G6K-2F-Y da **1 A a 30 VDC**, bobina 5 V sul `+5V`. | Accettato; verifica [B] del `+5V` con K1 e K2 eccitati |
 | EL-009 | **IN-AUX2 non realizzato** sulla scheda idraulica (il segnale è diventato l'uscita "Enable Switch", EL-016). | Accettato |
-| EL-013 | Soglie "≥ 8 V / ≤ 2 V" non rispettate: R5/R26 = 2,2 kΩ danno attivazione a ≈ 3 V; circuito semplificato (nessuno Zener serie, 1N4148WS in antiparallelo). | Accettato: segnali interni all'impianto |
+| EL-013 | Soglie "≥ 8 V / ≤ 2 V" non rispettate: con R5/R26 da 2,2 kΩ l'attivazione è a ≈ 3 V; circuito semplificato, senza Zener in serie, con 1N4148WS in antiparallelo. | Accettato: segnali interni all'impianto |
 | EL-004 | Fondo scala ≥ 12 A: 12 A danno 2,98 V, al ginocchio del clamp D11 3,3 V; linearità certa fino a ≈ 10 A. | Da verificare [B] |
 | EL-014 | Il pilota di gate della pompa doveva stare sulla logica protetta; il collettore del TLP293 U2 è su `Vin` (rete grezza, senza PTC né TVS). Lo Zener D5 limita comunque V_GS. | Open (rilevato il 2026-12-10) |
 | EL-014 / EL-015 | Sovratensione sostenuta garantita: **24 V** (V_max del PTC U18), solo logica. | Confermato (C) |
-| EL-007 | Consumo a riposo non valutato (stima logica ≈ 40–80 mA dal 12 V). | Open (OPEN-08) |
-| IF-009 | Interfaccia comando cabina assente su questa scheda. | Fuori perimetro |
+| EL-007 | Consumo a riposo non valutato (stima della logica ≈ 40–80 mA dal 12 V). | Open (OPEN-08) |
+| IF-009 | Interfaccia del comando in cabina assente su questa scheda. | Fuori perimetro |
+
+### 5.2 Stato sicuro (REQ-SW-002)
+
+Con l'MCU in reset, i GPIO flottanti o l'alimentazione della logica assente, la scheda si porta in uno stato sicuro **per sola rete passiva**:
+- pompa spenta;
+- pistone senza corrente;
+- valvola ferma;
+- eccitazioni del livello e della sonda a riposo;
+- relè K1/K2 diseccitati;
+- bus CAN recessivo.
+
+Tutte le uscite native stanno su pin senza pull al reset (`a8`).
+
+**Eccezione dichiarata (S-AUX-05, accettata):**
+- **Cosa resta coperto.** K1 e K2 sono comandati dal PCA9536. A MCU spenta e all'accensione dell'expander, i cui ingressi hanno un pull-up debole di ≈ 100 kΩ, i pull-down R10/R21 da 4,7 kΩ tengono il gate a ≈ 0,15 V e i relè restano diseccitati.
+- **Cosa no.** Dopo un reset della sola MCU, o con il bus I²C bloccato, l'expander **mantiene l'ultimo stato**, perché il PCA9536 non ha un pin di reset. Il firmware scrive 0 all'avvio.
+
+### 5.3 Rischi accettati e limiti noti
+
+**Decisi dall'utente (Confirmed):**
+- **VDD del DS18B20 diretto dal 3V3.**
+- **Nessun clamp sul nodo del livello delle chiare.**
+- **Carichi e `Vmot` non protetti:** nessuna resistenza da 1 Ω in serie al TVS.
+- **Nessun limite di corrente hardware:** lo spegnimento è solo nel firmware.
+- **Doppio guasto "bus I²C bloccato + finecorsa difettoso".**
+- **Soglia del pistone a 7 A.**
+
+Il criterio generale è che **i doppi guasti non si coprono con protezioni ridondanti**.
+
+**Ipotesi di progetto, da verificare (Assumed):**
+- **Correnti reali** di pompa, valvola e stallo del pistone, non misurate (OPEN-04, NEW-1).
+- **Contatti di K3:** rating DC induttivo non dimostrato (issue #10).
+- **INA180A2:** è un clone LX, con valori garantiti a 5 V; offset e guadagno vanno calibrati.
+- **Sequenze e interblocchi** di valvola e pistone solo nel firmware.
+- **Cavo dello switch di enabling:** porta il `+12V` della logica fuori dalla scheda, quindi un corto sul cavo fa scattare il PTC e spegne tutta la logica.
+- **Pilotaggio di Q1/Q3 dall'expander:** non verificato a livello di soglia. Il gate è a ≈ 0,15 V a riposo e a ≈ 2,7 V acceso, con un carico di 9–15 mA.
+
+### 5.4 Difetti noti e punti residui
+
+I **difetti** trovati dopo la produzione sono registrati come issue su GitHub:
+
+| Issue | Difetto |
+|---|---|
+| #5 | Riferimento degli INA180 di pompa e pistone non Kelvin: letture fantasma incrociate (rework a filo descritto nell'issue) |
+| #6 | Induttore L1 del buck 5 V sottodimensionato in corrente |
+| #7 | Reset dell'ESP all'avvio della pompa: filtro da prevedere sull'alimentazione |
+| #8 | C22, ingresso del buck, da 25 V: sotto il clamp del TVS |
+| #9 | C24/C25, uscita del buck, 6,3 V X5R: capacità effettiva probabilmente insufficiente |
+| #10 | Contatti di K3 senza rating DC induttivo per 7 A |
+| #11 | Footprint di U9 (GPS) sbagliato |
+| #12 | Q2/Q5 senza rame di dissipazione sul drain |
+| #13 | Piste di potenza da 1,27 mm al massimo, senza piani |
+
+I **punti residui** della specifica congelata sono:
+
+| # | Punto | Stato |
+|---|---|---|
+| R1 | Rinominare sul foglio la rete `AUX_CMD` / `OUT_AUX` in coerenza con EL-016. | Assumed |
+| R2 | `+5V` con K1 e K2 accesi: budget al limite dei 0,6 A del buck (`a10` §6); misurare e leggere la corrente di bobina sul datasheet G6K-2F-Y DC5. | Da verificare [B] |
+| R3 | Fusibile esterno su P2 (pompa) e portata dei morsetti DB2ERC 5,08 mm (P2…P5), non verificata sul datasheet. | Open |
+| R4 | `SIG_ENA_SW` abilita la pompa dal firmware. | Chiuso (C) |
+| R5 | Misure sul pezzo reale (§5.5), comprese le soglie del firmware. | Open |
+| R6 | Il firmware di prova `firmware/h2o-test.yaml` usa ancora la vecchia mappa dell'expander: va allineato a `a8` §2. | Open (rilevato il 2026-12-10) |
+
+### 5.5 Collaudi non ancora chiusi
+
+Le misure sul pezzo reale ancora da fare riguardano:
+- **pompa:** modello, corrente a vuoto, a regime, di spunto, di stallo e a secco, pressostato interno, fusibile e connettori;
+- **valvola:** cablaggio, correnti a 10 V e 12 V, finecorsa;
+- **pistone:** modello definitivo con finecorsa, stallo, comportamento ai finecorsa;
+- **sender delle chiare:** resistenza a vuoto e a pieno, verso, due fili o corpo a massa;
+- **sonda delle grigie sul DS300:** tensione a vuoto, corrente di corto, resistenza in aria e immersa;
+- **switch di enabling:** tensione e tipo;
+- **telecamera:** corrente assorbita;
+- **GPS:** modello.
+
+Da queste misure dipendono tutte le soglie del firmware.
