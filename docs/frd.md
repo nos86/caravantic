@@ -18,10 +18,10 @@ Il progetto è diviso in **due schede** (Confirmed). Specifiche e dettagli di im
 
 | Scheda | Cartella | Perimetro | REQ assegnati (Assumed) |
 |---|---|---|---|
-| Idraulica | [`idraulica/`](../idraulica/frd.md) | acque chiare, acque grigie, pompa, motori | EL-003, EL-004, EL-005 (→ elettrica, da assegnare), EL-010, EL-011, EL-012, EL-013, IF-001, IF-002, IF-003, IF-004, IF-009, IF-011 |
+| Idraulica | [`idraulica/`](../idraulica/frd.md) | acque chiare, acque grigie, pompa, motori | EL-003, EL-004, EL-005 (→ elettrica, da assegnare), EL-010, EL-011, EL-012, EL-013, EL-014, EL-015, EL-016, IF-001, IF-002, IF-003, IF-004, IF-009 (fuori perimetro nella rev. 1), IF-011, IF-013 |
 | Elettrica | [`elettrica/`](../elettrica/frd.md) | shunt, inverter, relè globale | IF-005, IF-007, IF-008, IF-010, EL-006, EL-008, EL-009 |
 
-**Assegnati il 2026-10-26 (Confirmed):** IF-001 (IMU/magnetometro) e IF-002 (GPS) → idraulica; IF-010 (RS485, Assumed) → elettrica. **Replicati su entrambe:** EL-001, EL-002. **Non ancora assegnati:** EL-007 e ENV-001 (valgono per entrambe). Ingressi: EL-006/008/009 → elettrica (IN-AUX2 sull'idraulica). Rimosso: IF-012. Cambiato: SW-001 (ESP32-C6-Zero, Zigbee). Mappa pin (a8) e ingressi (a1) in `hardware/schematic/` **da rifare** (OPEN-17).
+**Assegnati il 2026-10-26 (Confirmed):** IF-001 (IMU/magnetometro) e IF-002 (GPS) → idraulica; IF-010 (RS485, Assumed) → elettrica. **Replicati su entrambe:** EL-001, EL-002. **Non ancora assegnati:** EL-007 e ENV-001 (valgono per entrambe). Ingressi: EL-006/008/009 → elettrica (IN-AUX2 sull'idraulica, **non realizzato** nella rev. 1: il segnale è diventato l'uscita EL-016). Rimosso: IF-012. Cambiato: SW-001 (ESP32-C6-Zero, Zigbee). Mappa pin (a8) e ingressi (a1) in `hardware/schematic/` **da rifare** (OPEN-17).
 
 ## 2. Requisiti
 
@@ -141,3 +141,4 @@ _I punti aperti specifici di scheda sono in `idraulica/frd.md` e `elettrica/frd.
 | 2026-10-26 | Mappa pin per scheda senza expander I²C (confermata); strapping GP4/5/15 chiusi sul datasheet ESP32-C6 v1.5; uscite di sicurezza solo sui pin senza pull al reset | Decisione utente; datasheet Espressif |
 | 2026-10-30 | Scheda idraulica: protezione di ingresso e di Vmot **solo sulla logica**, carichi non protetti (firmware: nessuna attuazione senza tensione letta). Nuovo REQ-EL-014 (idraulica). EL-001/EL-002 valgono per la sola rete di logica della scheda idraulica | Decisione utente |
 | 2026-11-04 | Scheda idraulica: nuovo REQ-EL-015 (sopravvivenza allo sgancio del BMS per sovracorrente > 200 A, sorgenti MPPT/DC-DC/inverter attive; nessun funzionamento richiesto durante l'interruzione, ripartenza automatica). Livello/durata della sovratensione e perimetro carichi: punto aperto in `idraulica/frd.md` | Decisione utente (scenario e criterio); valori Assumed |
+| 2026-12-10 | Scheda idraulica rev. 1 chiusa: requisiti allineati allo schematico EasyEDA (mappa dell'expander, `SIG_ENA_SW` su GP15, contatto della telecamera su `Vmot`, pilota della pompa su `Vin`, R56 montata); assegnati EL-014/015/016 e IF-013; scostamenti in `idraulica/frd.md` §5 | Chiusura rev. 1 |
