@@ -1,80 +1,93 @@
-# Schematico A9 — Pompa acqua 12 V (interruttore low-side + misura di corrente)
+# A9 — Pompa acqua 12 V: interruttore low-side e misura di corrente
 
-Requisiti: REQ-EL-010 (pilotaggio on/off), REQ-EL-011 (misura di corrente), REQ-SW-002 (stato sicuro per sole reti passive); tutti **Assumed** finché non si misura la pompa (NEW-1). Registro componenti: [`../components.md`](../components.md), sezione "Pompa (A9)". Stessa famiglia di circuito del pistone (A2): le verifiche dei clone VBsemi (Q) e LX (INA180) valgono anche qui. Rev. 2026-10-26: verifica circuitale da screenshot dell'utente (nessuna lettura live via MCP), poi dimensionamento. **Rev. 2026-10-28: designatori riallineati alla netlist `Hydronic System.tel`** (foglio rinumerato dopo la divisione in due schede). Corrispondenza vecchio → nuovo: Q7→**Q2**, R7→**R20**, R1→**R13**, R2→**R14**, R3→**R15**, D2 (zener gate)→**D5**, R4→**R16**, R5→**R19**, C4 (10 nF)→**C3**, R6→**R17**, D3 (zener 3,3 V)→**D6**, C5→**C4**, D1 (SS56)→**D3**, LED6→**LED2**, R8→**R11**; U2, U3, P2, P3 invariati. Nei fogli `a2_valvola.md` e simili i vecchi designatori Q7/U3/D9… non sono più quelli della pompa. La netlist non contiene part number (solo footprint/valore): i P/N restano quelli di `components.md`.
+Requisiti: REQ-EL-010 (pilotaggio on/off), REQ-EL-011 (misura di corrente), REQ-EL-013 (abilitazione dallo switch), REQ-SW-002 (stato sicuro). Tutti **Assumed** finché la pompa reale non viene misurata (NEW-1). Registro componenti: [`../components.md`](../components.md). Riferimento: schematico "Hydronic System" V1.0, foglio 1, riletto dal vivo il 2026-12-10. Gli ID `S-PMP-*` vengono dalla specifica congelata del 2026-11-18.
 
-## Ipotesi (tutte Assumed)
+## 1. Cosa sappiamo della pompa, e cosa no
 
-| # | Ipotesi | Se falsa |
-|---|---|---|
-| H1 | Pompa 12 V DC a spazzole, I_run ≤ 5 A, stallo ≤ 8 A | > 8 A: rivedere R20 (fondo scala ADC ≈ 9,8 A nominale, ≈ 10,7 A con il filtro 2×100 Ω), MOSFET (T_J ≈ 140 °C a 10 A), D3, connettori P2/P3 |
-| H2 | Comando solo on/off | PWM: spegnimento troppo lento (τ ≈ 125 µs), serve un driver di gate |
-| H3 | Fusibile a monte, fuori scheda (come il pistone) | Nessuna protezione hardware da corto: serve un fusibile sulla scheda |
-| H4 | Rail 10–14,6 V (16 V continui max), picchi ≈ 38 V (REQ-EL-002) | Altri range: rifare Vgs e zener |
-| H5 | Spegnimento per sovracorrente e protezione a secco solo firmware | — |
+La pompa dell'acqua è entrata nella scheda il 2026-10-26, quando l'utente ha diviso il progetto in due PCB. Non è ancora stata identificata né misurata: tipo, corrente di regime, spunto, stallo, corrente a secco e presenza di un pressostato interno sono tutti da rilevare (NEW-1). La scheda è stata quindi dimensionata su un **caso di progetto** dichiarato come ipotesi (S-PMP-03):
+- pompa 12 V DC a spazzole;
+- I_run ≤ 5 A e stallo ≤ 8 A, a 10–14,6 V con picchi di rail fino a ≈ 38 V;
+- comando solo on/off;
+- fusibile esterno a monte di P2.
 
-## Circuito
+Se la pompa reale supera gli 8 A vanno rivisti shunt, MOSFET, D3 e connettori.
+
+Per non inventare un circuito nuovo si è riusata la famiglia già progettata per il pistone: interruttore low-side a N-MOSFET, gate pilotato da un fotoaccoppiatore, misura su shunt con INA180.
+
+## 2. L'interruttore (S-PMP-01, S-PMP-02)
 
 ```
-+12V ── P2.1 (alimentazione pompa)                 +12V ── P3.1 (pompa +)
-  │                                                   │
-  ├── D3 SS56 (catodo +12V, anodo drain)              │   pompa
-  ├── U2.4 (collettore TLP293)                        P3.2 (pompa −) ── drain Q2
-  └── LED2 ── R11 4,7 kΩ ── drain Q2 (acceso con Q2 on)
+P2.1 / P3.1 ── Vin ──┬── pompa (P3.1 → P3.2) ── drain Q2
+                     ├── D3 SS56 (catodo su Vin, anodo sul drain)
+                     ├── U2.4 (collettore del TLP293)
+                     └── R11 4,7 kΩ ── LED2 ── drain Q2
 
-OUT_PUMP_ENA ── R13 1 kΩ ── U2.1(A) ; U2.2(K) ─ GND
-U2.3(E) ── R14 1 kΩ ── gate Q2 ; gate ── R15 47 kΩ ── source ; D5 zener 12 V (K = gate, A = source)
+OUT_PUMP_ENA (GP14) ── R13 1 kΩ ── LED di U2 ── GND
+U2.3 (emettitore) ── R14 1 kΩ ── gate Q2 ; R15 47 kΩ e D5 BZT52C12S fra gate e source
 source Q2 ── R20 5 mΩ ── GND
-
-IN+ (U3.3) ── R19 100 Ω ── source Q2 ; IN− (U3.4) ── R16 100 Ω ── GND ; C3 10 nF fra IN+ e IN−
-U3 INA180A2 (G = 50), V+ = +5 V (condensatore locale 100 nF: vedi verifica netlist) ; OUT (U3.1) ── R17 1 kΩ ── IN_PUMP_SENSE ; D6 zener 3,3 V (K = uscita) + C4 100 nF a GND
 ```
 
-Net verso il resto: `OUT_PUMP_ENA` (GPIO, uscita, attivo alto, modulo U12 pin 16), `IN_PUMP_SENSE` (ADS1115 U16 pin 6 = **AIN2**, 0,25 V/A nominali / 0,229 V/A effettivi col filtro 2×100 Ω), `+12V`, `+5V`, `GND`. I due segnali sono in `a8_mappa_pin.md` (rev. 2026-10-28). `OUT_PUMP_ENA` sta su un pin senza pull al reset (stato sicuro, REQ-SW-002).
+**Il MOSFET Q2** è un NCE6050KA in TO-252. Dal datasheet v2.0, già registrato: R_DS(on) ≤ 20 mΩ a 10 V e 25 °C, T_J max 175 °C, R_θJC 1,8 °C/W; la R_θJA non è dichiarata. Sta sul ritorno della pompa: il carico resta sempre collegato a `Vin` e la scheda interrompe il polo negativo.
 
-## Verifica circuitale (2026-10-26)
+**Il pilota del gate.** Il GPIO accende il LED del TLP293 U2 (rank GB) attraverso R13. Il fototransistor porta il gate verso la tensione del suo collettore. In conduzione il gate arriva a ≈ 9,5 V con il rail a 10 V e a ≈ 11,4 V a 12 V. Oltre i 14 V lo Zener D5 lo limita a 12–12,6 V, ben dentro i ±20 V del MOSFET. Il fotoaccoppiatore separa il riferimento del GPIO dal gate e regge la tensione della linea, quindi non serve un traslatore di livello dedicato.
 
-Topologia corretta, nessun errore bloccante. Da verificare sul foglio reale: orientamento di D1, D2, D3 e LED6; che il filo verticale di R8 non abbia giunzione nell'incrocio con la linea +12 V verso P3.1; **significato di P2** ("Pump Power Supply" ma stessa rete `+12V` di P3.1: ingresso o presa dedicata?); pinout dell'INA180 clone LX (IN+ = pin 3, IN− = pin 4, come in `components.md`).
+Il collettore di U2 è collegato a **`Vin`**, cioè a monte della catena di protezione della logica, e non a `+12V` come prevedeva EL-014. Funziona, ma U2 vede la linea grezza: lo scostamento è registrato come Open in `../frd.md` §5 e in `a10_budget_alimentazione.md` §3. Con il rank GB la corrente continua in D5 con il rail ≥ 14 V può arrivare a ≈ 12 mA (≈ 150 mW, stima). È al limite del package SOD-323 a 60 °C e va verificata al banco.
 
-## Verifica sulla netlist (2026-10-28)
+**Solo on/off.** Allo spegnimento il gate si scarica solo attraverso R15: τ = R15·C_iss ≈ 125 µs, 300–400 µs con l'effetto Miller. Per un comando on/off va bene. In PWM il MOSFET resterebbe troppo a lungo in zona lineare: servirebbe un driver di gate.
 
-Netlist `Hydronic System.tel`, net per net. **Topologia confermata, nessun errore di collegamento.** Riscontri:
+**Ricircolo e indicazione.** D3 (SS56, SMA) richiude la corrente della pompa allo spegnimento e ferma il drain a ≈ V_rail + 1 V. LED2 con R11 (0805) è acceso quando Q2 conduce: 1,7–3 mA, che sullo shunt pesano ≈ 3 mA equivalenti, trascurabili.
 
-- `OUT_PUMP_ENA` (U12.16) → R13 1 kΩ → U2.1 (A); U2.2 (K) a GND; U2.4 (C) a +12V; U2.3 (E) → R14 1 kΩ → gate Q2.1; R15 47 kΩ gate-source; D5.1 (gate) / D5.2 (source): con la convenzione pin 1 = catodo degli altri diodi della netlist il catodo è sul gate (**orientamento da confermare sul simbolo**). Stato sicuro per sola rete passiva: confermato (opto spento a GPIO basso/flottante, R15 scarica il gate).
-- Q2 (TO-252-2): pin 1 = G, 2 = D, 3 = S: coerente col pinout da riconfermare sul datasheet NCE (vedi `components.md`).
-- Drain (`$5N36`): P3.2, D3.2 (anodo), LED2.2, Q2.2. D3.1 (catodo) e P3.1 su +12V: ricircolo nel verso corretto. LED2.1 → R11 → +12V.
-- Shunt: R20.2 = source (`$5N32`, con R15, D5, R19), R20.1 = GND. R19 100 Ω → U3.3 (IN+), R16 100 Ω → GND e U3.4 (IN−), C3 10 nF fra i due nodi: polarità corretta (tensione positiva su IN+). U3 pin 1 = OUT, 2 = GND, 3 = IN+, 4 = IN−, 5 = V+ (+5V): è il **pinout A** dell'INA180 (verificato su TI SBOS741H, §6, fig. 6-1); il pinout B ha un'altra disposizione → ordinare **INA180A2**, non INA180B2.
-- Uscita: U3.1 → R17 1 kΩ → `IN_PUMP_SENSE` con C4 100 nF e D6 (K = segnale, A = GND) → **U16.6 = AIN2 dell'ADS1115** (U16: ADDR→3V3 = 0x49, VDD = 3V3; ALERT non collegato). La documentazione dava A3: **ora A2**.
-- Condensatore locale su V+ di U3: nella netlist **non c'è un 100 nF dedicato riconoscibile** (la vecchia C3 100 nF è diventata il condensatore differenziale C3 10 nF); sul rail +5V ci sono C2, C6, C9, C12 da 100 nF di cui non si vede l'assegnazione: **verificare in layout che uno stia entro pochi mm da U3.5**.
-- P2.1 e P3.1 sono la **stessa rete +12V** della scheda (P2.2 = GND): P2 non è un ingresso isolato ma un secondo punto di presa sul rail comune.
+**I connettori.** P2 (2 poli, 5,08 mm) e P3.1 sono la stessa rete `Vin`: P2 è l'ingresso di alimentazione della scheda. P3 porta la pompa: pin 1 = +, pin 2 = ritorno sul drain. Non c'è un condensatore antidisturbo sui morsetti P3; si valuterà con la pompa reale. La portata dei morsetti DB2ERC 5,08 mm non è verificata sul datasheet (punto residuo R3).
 
-**Difetto/rischio D-A9-1 (media, correggibile in schema): resistori in serie agli ingressi dell'INA180 troppo alti.** TI SBOS741H §9.1.3 prescrive R_F ≤ 10 Ω per lato; qui R19/R16 = 100 Ω. Per l'A2 (R_INT = 10 kΩ, Tab. 9-1) il fattore di errore di guadagno (eq. 4) è 1111/(R_F + 1111) = **0,917 con 100 Ω → −8,3 %** (0,991 con 10 Ω, come indicato da TI). Effetto (mio calcolo da eq. 4): sensibilità effettiva 50 × 5 mΩ × 0,917 = **0,229 V/A** invece di 0,25; 5 A → 1,15 V, 8 A → 1,84 V, 9,8 A → 2,25 V, fondo scala 2,45 V a 10,7 A; offset in ingresso equivalente 150 µV / (5 mΩ × 0,917) ≈ 33 mA invece di 30 mA. L'errore è sistematico e assorbito dalla calibrazione a fondo scala (già prevista, EL-011), ma si somma alla tolleranza dei due resistori e alla R_INT (non specificata) e vanifica la stima di errore ±1 % del registro. **Correzione proposta:** R19 = R16 = 10 Ω e C3 = 100 nF (stessa fc ≈ 80 kHz, errore 0,9 %); gli ingressi reggono già ±26 V (abs. max) quindi i 100 Ω non servono come protezione. Stesso difetto sui canali valvola e pistone (altre sezioni).
-- **Rischio D-A9-2 (bassa):** il fondo scala dell'ADS1115 deve essere ±4,096 V (non ±2,048 V): con ±2,048 V la lettura satura a 8,9 A (0,229 V/A), appena sopra lo stallo assunto di 8 A. L'ingresso dell'ADS1115 non deve superare VDD + 0,3 V (3,6 V): D6 3,3 V + R17 lo garantiscono. Il limite 2,45 V di REQ-EL-011 era dell'ADC nativo dell'ESP32; con l'ADS1115 non vincola più, ma resta come margine.
-- **Rischio D-A9-3 (bassa):** il rank CTR del TLP293 non è nella netlist; con CTR alto la corrente continua in D5 con rail ≥ 14 V può superare i 4 mA stimati (fino a ≈ 12 mA, ≈ 150 mW): al limite del SOD-323 a 60 °C. Scegliere un rank medio o verificare al banco.
-- **Nota (bassa):** R11 è ora 0402 (62,5 mW nominali, ≈ 42 mW a 16 V) invece di 0805.
-- **Fuori sezione (segnalato):** R36 (probabile shunt pistone) è 5 mΩ nella netlist, non 3 mΩ; R45 + R47 + R50 in serie (probabile shunt valvola) fanno 15 mΩ, non 18 mΩ.
+## 3. La misura di corrente (S-PMP-04)
 
-## Dimensionamento (calcolo mio su dati già registrati in `components.md`; nessun dato nuovo da datasheet)
+Lo shunt **R20** (5 mΩ, 2512, RALEC LR2512-22R005F4) sta fra il source di Q2 e massa. L'INA180A2 **U3** (guadagno 50, alimentato a `+5V`, clone LX) ne legge la tensione attraverso un filtro differenziale R16/R19 da 10 Ω con C3 da 100 nF.
 
-Dati di base: Q = VBsemi IPD50N06S4L-12-VB (R_DS(on) 16 mΩ a caldo, Q_g 47 typ/70 max nC, C_iss 2650 pF, V_GS ±20 V, R_θJA 50 °C/W), T_amb 60 °C.
+I 10 Ω non sono casuali. TI (SBOS741H §9.1.3) chiede R_F ≤ 10 Ω per lato, perché le resistenze in serie agli ingressi si dividono con la resistenza interna dell'INA180 e riducono il guadagno. Con i 100 Ω della prima versione l'errore era −8,3 %; con 10 Ω è ≈ 0,9 %.
 
-| Corrente | R20 5 mΩ | MOSFET: P / T_J | Uscita INA180 (0,25 V/A nominali; 0,229 V/A effettivi col filtro 2×100 Ω: vedi verifica netlist) |
-|---|---|---|---|
-| 5 A | 0,125 W | 0,40 W / ≈ 80 °C | 1,25 V |
-| 8 A | 0,32 W | 1,0 W / ≈ 110–125 °C | 2,0 V |
-| 10 A | 0,50 W | 1,6 W / ≈ 140 °C | 2,5 V (oltre 2,45 V: satura l'ADC) |
+L'uscita passa per R17 (1 kΩ), C4 (100 nF) e lo Zener D6 da 3,3 V e arriva al canale **AIN2 dell'ADS1115** U16.
 
-- **R20:** potenza ≥ 1 W (2512), 5 mΩ; disponibilità di un 5 mΩ nella famiglia RALEC già scelta per il pistone **non verificata**.
-- **Gate:** V_GS ≈ 9,5 V a 10 V di rail, 11,4 V a 12 V; D5 limita a 12–12,6 V oltre 14 V (≪ ±20 V). Corrente in D5: ≤ 4 mA a 16 V (≈ 48 mW); nei picchi limitata dall'opto a ≈ 12 mA (≈ 144 mW per pochi ms, entro 200 mW SOD-323).
-- **Opto TLP293:** I_F ≈ 2 mA (1,2 mA al V_OH minimo); I_C ≥ 0,2 mA richiesti per tenere 10 V su R15, margine ≥ 3,5×. **CTR a I_F 1–2 mA su temperatura e invecchiamento non verificato sulla curva.**
-- **Accensione:** 35–50 µs. **Spegnimento:** τ = R15·C_iss ≈ 125 µs, con il Miller 300–400 µs; energia ≈ 5–12 mJ per spegnimento (stima mia) contro E_AS 125 mJ: ok per on/off, **non per PWM** (a 100 Hz ≈ 1 W di perdita).
-- **D3 SS56 (SMA):** il drain si ferma a ≈ V_rail + 1 V, sotto i 60 V anche con picchi a 38 V; la corrente di 5 A in SMA **non è verificata sul datasheet**.
-- **LED2/R11:** 1,7 mA a 10 V, 3 mA a 16 V; R11 < 45 mW (ora 0402, 62,5 mW nominali: ok, margine ridotto a 16 V; 0805 sarebbe più largo); errore sulla misura ≈ 3 mA equivalenti, trascurabile.
-- **Misura:** filtro differenziale 2×100 Ω + 10 nF, fc ≈ 80 kHz; filtro d'uscita R17/C4 fc ≈ 1,6 kHz. Il ginocchio morbido di D3 sposta la lettura di 5–10 mV a 2 V: assorbito dalla calibrazione. Offset INA180 ±150 µV max a V_S = 5 V (≈ 30 mA sullo shunt da 5 mΩ); sotto 30–50 mA la lettura non è affidabile.
+| Corrente | Uscita (≈ 0,248 V/A) |
+|---|---|
+| 5 A | 1,24 V |
+| 8 A | 1,98 V |
+| 9,8 A | ≈ 2,43 V (fondo scala di progetto) |
 
-## Da aggiungere / decidere
+La risoluzione dell'ADC è ≈ 0,5 mA per LSB. Il limite vero è l'offset dell'INA180 (±150 µV a 5 V, cioè ≈ 30 mA sullo shunt), da togliere con lo zero in calibrazione: **sotto ≈ 30–50 mA la lettura non è affidabile**. L'INA180A2 è un clone (LX): guadagno e offset vanno calibrati. È importante usare la versione **A** dell'INA180, perché la B ha una piedinatura diversa.
 
-1. R20 con potenza ≥ 1 W; Kelvin: IN− preso dal pad di massa di R20, IN+ dal pad lato source.
-2. Fusibile a monte di P2 dimensionato sulla pompa (NEW-1); corrente nominale di P2/P3.
-3. Condensatore antidisturbo (EMI delle spazzole) sui morsetti P3, valore da definire con la pompa reale.
-4. Pin `OUT_PUMP_ENA` e `IN_PUMP_SENSE` in `a8_mappa_pin.md`.
-5. Soglie firmware (sovracorrente e corrente a secco) da impostare **solo dopo** la misura della pompa.
+**Il collegamento Kelvin non è rispettato sul PCB.** La regola di progetto vuole che l'INA180 legga lo shunt dai suoi due pad, mai riferito alla massa di potenza. Nel routing della rev. 1 l'ingresso negativo (R16) va invece sulla massa locale di U3 e non sul pad di massa di R20. La caduta sul rame di ritorno, percorso anche dalle correnti degli altri carichi, entra nella misura: con la pompa accesa il canale del pistone legge una corrente che non esiste (**issue #5**, con la riparazione a filo per la scheda attuale).
+
+## 4. Protezioni e logica del firmware (S-PMP-05, S-PMP-07)
+
+Sulla scheda **non c'è un limite di corrente hardware**. Lo spegnimento per sovracorrente e la protezione a secco, cioè lo spegnimento quando la corrente cala perché la pompa gira senz'acqua, sono affidati al firmware, con soglie da impostare dopo aver misurato la pompa. Il guasto franco lo copre il fusibile esterno su P2. È la stessa scelta accettata per il pistone il 2026-10-22: niente limitatori hardware, controllo firmware più fusibile.
+
+Il firmware **accende la pompa solo con lo switch di enabling attivo** (`SIG_ENA_SW`, letto su GP15, decisione utente). È un'abilitazione software, non un interblocco hardware.
+
+## 5. Stato sicuro (S-PMP-06)
+
+Con il GPIO flottante, l'MCU in reset o spenta, il LED di U2 è spento, il fototransistor non conduce e R15 scarica il gate: **la pompa è spenta per sola rete passiva**. `OUT_PUMP_ENA` sta su GP14, un pin senza pull al reset.
+
+## 6. Temperatura del MOSFET: il punto debole del PCB
+
+Con R_DS(on) a caldo ≈ 34 mΩ (20 mΩ × 1,7, ipotesi) Q2 dissipa ≈ 0,85 W a 5 A e ≈ 1,7 W a 7 A. La specifica stimava la temperatura a 60 °C di ambiente **con almeno 6 cm² di rame sotto il drain**: ≈ 94–113 °C a 5 A e 127–163 °C a 7 A (S-PMP-03).
+
+Il PCB realizzato ha sul drain solo la piazzola della linguetta (≈ 0,36 cm²) e piste da 1,27 mm. Con una R_θJA tipica da piazzola minima (80–100 °C/W, valore generico) la giunzione arriverebbe a ≈ 128–145 °C già a 5 A di regime. È documentato nell'**issue #12**; la larghezza delle piste di potenza è nell'**issue #13**. Fino alla prossima revisione del PCB serve una misura della temperatura del case al banco, eventualmente con un dissipatore incollato sulla linguetta.
+
+## 7. Verifiche al banco
+
+- [B] Pompa spenta con GPIO flottante, in reset e a MCU spenta.
+- [B] V_GS ≥ 9 V con rail a 10 V e ≤ 13 V con rail a 16 V.
+- [B] T_J stimata dalla temperatura del case < 125 °C a 60 °C ambiente, alla corrente di regime misurata.
+- [B] Spegnimento senza V_DS oltre 40 V con il carico induttivo reale.
+- [B] Errore ≤ ±0,1 A su 0–8 A dopo calibrazione, contro un amperometro di riferimento.
+- [B] Calo di corrente a secco distinguibile dal regime con la pompa reale.
+- [B] Uscita dell'INA180 ≤ 3,3 V con pompa in stallo.
+
+## 8. Aperti
+
+- **Misure sulla pompa reale** (NEW-1): modello, correnti a vuoto, regime, spunto, stallo e a secco, pressostato, fusibile.
+- **Soglie del firmware**, da impostare solo dopo la misura.
+- **Rame sul drain e piste di potenza:** issue #12 e #13.
+- **Corrente in D5 con il rank GB** (§2) e collettore di U2 su `Vin`.
+- **Portata dei morsetti P2/P3** (R3).
+- **Riferimento dell'INA180 non Kelvin** (§3, issue #5): rework a filo e nuovo zero dei canali.

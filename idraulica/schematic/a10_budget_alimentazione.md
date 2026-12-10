@@ -117,4 +117,5 @@ I 0,52 A sono un caso estremo: trasmissione Wi-Fi, GPS in acquisizione e bus CAN
   - efficienza del TPS560430X a 12 V / 5 V;
   - dati in temperatura di I_R del TVS;
   - SS14 a bassa corrente.
+- **Reset dell'ESP all'avvio della pompa** (issue #7): in alcuni casi lo spunto della pompa sul `Vin` fa cadere la logica. Proposta: un filtro dopo il diodo D20 sulla rete `+12V`.
 - **Issue di componente:** #6 (L1), #8 (C22), #9 (C24/C25).
