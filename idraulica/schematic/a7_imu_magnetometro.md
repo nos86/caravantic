@@ -1,125 +1,95 @@
-# Schematico A7 — Sensoristica di bordo: IMU (assetto) e magnetometro (heading)
+# A7 — Sensori di bordo: IMU, magnetometro e GPS
 
-Requisiti: REQ-IF-001 (assetto ≤ 1°, heading ≤ 5°, driver ESPHome nativo; Confirmed 2026-10-22). Componenti **congelati il 2026-10-22** su conferma utente: **STMicroelectronics LSM6DSOX** (U23) e **MEMSIC MMC5983MA** (U22), voci in [`docs/components.md`](../../docs/components.md). Il circuito qui sotto è **Proposto** (Assumed): ricavato dagli schemi applicativi dei datasheet, non simulato né provato. Designatori **assegnati nella netlist EasyEDA del 2026-10-28**: LSM6DSOX = **U13** (era U23), MMC5983MA = **U11** (era U22), pull-up SDA/SCL = **R54/R55 da 2,2 kΩ** (non 4,7 kΩ), condensatore CAP = **C16 10 µF** (era C20); i 100 nF su 3V3 sono C5, C13…C15, C17…C20 (otto pezzi, l'assegnazione ai pin non è leggibile dalla netlist). Nel testo sotto restano i nomi provvisori `U23`/`U22`/`C_*`: leggere U13/U11. Rilettura della netlist: U13 e U11 **conformi** a questa specifica (vedi "Rilettura netlist" in fondo). Pin GPIO: non assegnati. Il GPS (REQ-IF-002) non è in questo foglio. L'MCP `easyeda-pro` non era raggiungibile: il foglio **non è stato disegnato in EasyEDA**, questa è la specifica da riportare.
+Requisiti: REQ-IF-001 (assetto e heading, Confirmed), REQ-IF-002 (GPS). Registro componenti: [`docs/components.md`](../../docs/components.md). Riferimento: schematico "Hydronic System" V1.0, foglio 4, e pick&place del 2026-11-06. Gli ID `S-IMU-*` e `S-GPS-01` vengono dalla specifica congelata del 2026-11-18.
 
-## Ipotesi (tutte Assumed)
+## 1. A che cosa servono e quanto devono essere precisi (S-IMU-02)
 
-| # | Ipotesi | Se falsa |
-|---|---|---|
-| H1 | Entrambi i chip stanno sulla scheda principale, sul bus I²C comune già usato dall'INA219 (A4) | Se il magnetometro va su una scheda satellite (H3), servono connettore I²C e cavo corto con pull-up valutati sulla capacità del cavo |
-| H2 | Alimentazione dei due chip dalla 3V3 della scheda (VDD = VDDIO = 3,3 V) | Nessun regolatore dedicato: se la 3V3 sale in più di 5 ms il MMC5983MA non è garantito (vedi rischio 3) |
-| H3 | **Decisione utente 2026-10-22:** il magnetometro sta sulla scheda principale, in un angolo lontano dai relè (vincoli in "Vincoli di layout") | Se i vincoli non si rispettano a layout: scheda satellite sul bus I²C |
-| H4 | I pull-up del bus I²C sono su questo foglio (A4, punto 5, li rimanda qui) | Il bus resterebbe senza pull-up |
-| H5 | I²C a 400 kHz con 3 slave e tracce corte (capacità totale ≲ 70 pF) | Se la capacità è maggiore: 100 kHz o pull-up più bassi |
+L'assetto (roll e pitch) serve a dire se il camper è in piano quando si parcheggia; l'heading dice verso dove è orientato. Il requisito chiede **≤ 1° sull'assetto e ≤ 5° sull'heading**, con driver ESPHome nativi.
 
-## Bus I²C e indirizzi
+I due obiettivi non sono raggiungibili con i soli chip:
+- **Assetto.** L'offset dell'accelerometro vale ±20 mg tipici, cioè ≈ 1,15°: da solo consumerebbe tutto il budget. Serve una taratura dello zero a camper livellato.
+- **Heading.** L'errore di allineamento degli assi del magnetometro vale 1° tipico e 3° massimo (MEMSIC), e il camper è pieno di ferro. I ±5° si raggiungono solo con una **calibrazione hard-iron/soft-iron a camper montato** (rotazione a 360°) e con la compensazione dell'inclinazione. Il driver ESPHome `mmc5983` dà solo il campo X/Y/Z: heading, calibrazione e compensazione vanno scritti nel firmware.
 
-| Dispositivo | Indirizzo 7 bit | Fonte |
-|---|---|---|
-| U23 LSM6DSOX, SA0 → GND | **0x6A** | datasheet ST DS12814 (LSM6DSOX) Rev 3, gennaio 2019, sezione I²C (SAD = 110101x; D4h/D5h con SA0 = 0, D6h/D7h con SA0 = 1 secondo la tabella degli indirizzi) |
-| U22 MMC5983MA | **0x30** | datasheet MEMSIC Rev A, p. 17 |
-| U_LVL INA219 (A4) = **U4** | 0x40 | già registrato in `idraulica/components.md` |
-| **U15** PCA9536 (expander, a8) | 0x41 (fisso) | `components.md` U_EX1 |
-| **U16** ADS1115 (ADDR = VDD, a8) | 0x49 | TI SBAS444E, Tab. 7-2 |
+## 2. I componenti (S-IMU-01)
 
-Nessun conflitto. Il default del driver ESPHome `lsm6ds` è 0x6A.
+I due chip sono stati congelati il 2026-10-22, su conferma dell'utente:
+- **IMU: STMicroelectronics LSM6DSOX (U13).** Accelerometro e giroscopio in LGA-14L. Si usa solo l'accelerometro, a ±2 g o ±4 g; il giroscopio resta spento.
+- **Magnetometro: MEMSIC MMC5983MA (U11)**, LGA-16. Ha una bobina interna di SET/RESET che ripristina il sensore dopo un campo di disturbo forte (oltre 10 G).
 
-## Schema
+Entrambi stanno sul **bus I²C comune** a 3,3 V, senza pin di interrupt: ESPHome li legge in polling.
 
-```
-        3V3
-         │
-    ┌────┴─────┬───────────────────────────┐
-    │          │                           │
-   R_SDA      R_SCL                        │            (pull-up unica coppia del bus)
-   4,7 kΩ     4,7 kΩ                       │
-    │          │                           │
- SDA┴──────────┼──── SDA   U23  LSM6DSOX  │   U22  MMC5983MA
- SCL───────────┴──── SCL   (LGA-14L)       │   (LGA-16)
-                                           │
- U23 (LGA-14L)                      U22 (LGA-16)
-  1 SDO/SA0 ── GND (0x6A)              1 SCL ── SCL           16 SDA ── SDA
-  2 SDx ────── GND                     2 VDD ── 3V3 + C 1 µF  15 INT ── non collegato
-  3 SCx ────── GND                     4 SPI_CS ─ VDDIO       10 CAP ── C 10 µF verso GND
-  4 INT1 ───── non collegato           9, 11 GND              13 VDDIO ─ 3V3 + C 100 nF
-  5 VDDIO ──── 3V3 + C 100 nF          3, 5-8, 12, 14 NC (lasciare scollegati)
-  6, 7 GND
-  8 VDD ────── 3V3 + C 100 nF
-  9 INT2 ───── non collegato
- 10 OCS_Aux ── non collegato (saldato)
- 11 SDO_Aux ── 3V3 o non collegato
- 12 CS ─────── 3V3 (abilita I²C)
- 13 SCL ────── SCL     14 SDA ── SDA
-```
+| Dispositivo | Indirizzo |
+|---|---|
+| U13 LSM6DSOX (SA0 a GND) | 0x6A (default del driver) |
+| U11 MMC5983MA | 0x30 |
+| U4 INA219 (livello chiare) | 0x40 |
+| U15 PCA9536 (expander) | 0x41 |
+| U16 ADS1115 (ADDR a VDD) | 0x49 |
 
-Collegamenti ricavati da: LSM6DSOX Tab. 1 (pin) e §7.1 (modo 1, I²C: SDx/SCx a VDDIO o GND, CS a VDDIO, OCS_Aux scollegato, 100 nF su VDD e VDDIO); MMC5983MA schemi "I²C Dual Supply Connection" e descrizione pin (SPI_CS a VDDIO per l'I²C, CAP ≥ 10 µF a bassa ESR vicino al pin).
+Gli indirizzi sono tutti distinti.
 
-## Componenti passivi (valori Assumed)
+**Collegamenti.** Seguono gli schemi applicativi dei due datasheet:
+- **LSM6DSOX (ST DS12814 §7.1):**
+  - CS a 3V3, per selezionare l'I²C;
+  - SDO/SA0, SDx e SCx a massa;
+  - pin ausiliari e interrupt non collegati;
+  - 100 nF su VDD e su VDDIO.
+- **MMC5983MA:**
+  - SPI_CS a VDDIO, per selezionare l'I²C;
+  - VDD e VDDIO a 3V3;
+  - il pin **CAP** va a **C16 da 10 µF** verso massa. MEMSIC chiede almeno 10 µF a bassa ESR per gli impulsi di SET/RESET.
 
-| Rif. provv. | Funzione | Valore | Note |
-|---|---|---|---|
-| R_SDA, R_SCL (= **R54, R55** in netlist) | Pull-up bus I²C | **2,2 kΩ (implementato)**, 0805; il 4,7 kΩ di questa specifica è superato: con 5 dispositivi sul bus (capacità assunta ≲ 100 pF) 2,2 kΩ dà ≈ 0,85·R·C ≈ 0,19 µs a 100 pF, entro i 300 ns del Fast-mode (valore da memoria), corrente di sink 3,3 V/2,2 kΩ = 1,5 mA < 3 mA. Testo originale: 4,7 kΩ, 0805. | Il datasheet ST mostra 10 kΩ; con 400 kHz e ~50–70 pF il tempo di salita (≈ 0,85·R·C, ~0,2–0,3 µs per R = 4,7 kΩ) resta entro il limite di 300 ns dello standard I²C Fast-mode (valore **da memoria**, UM10204 non letta). 10 kΩ darebbe ~0,6 µs a 70 pF: ammesso solo a 100 kHz |
-| C19 (VDD), C18 (VDDIO) | Disaccoppiamento LSM6DSOX | 100 nF, 0603 | Raccomandati da ST (§7.1), vicino ai pin 5 e 8 |
-| C16 (**netlist: C16 = 10 µF sul pin CAP U11.10 verso GND**; il VDD U11.2 va diretto a 3V3, il 100 nF di VDD è uno dei C13…C20) | Disaccoppiamento VDD MMC5983MA | 100 nF (disegnato; la specifica diceva 1 µF) | Lo schema MEMSIC mostra 1 µF su VDD. Qui VDD e CAP stanno sullo stesso nodo 3V3 (sono cortocircuitati nel chip) e C20 da 10 µF fa da riserva, quindi 100 nF per le alte frequenze è accettato (Assumed) |
-| C17 | Disaccoppiamento VDDIO MMC5983MA | 100 nF, 0603 | Ipotesi mia, non riportata nello schema MEMSIC letto |
-| C20 | Bobina SET/RESET (pin CAP, collegato al nodo 3V3 nello schema disegnato) | **10 µF, X5R/X7R ≥ 10 V, 0805 o 1206**, bassa ESR | MEMSIC: "minimum 10 µF low ESR". La capacità effettiva a 3,3 V scende con la polarizzazione DC (ceramiche): verificare sulla curva del costruttore scelto che resti ≥ 10 µF |
+Le resistenze di pull-up del bus sono **R54/R55 da 2,2 kΩ**, una sola coppia per tutti i dispositivi. Sono più basse dei 4,7 kΩ ipotizzati all'inizio, perché sul bus ci sono cinque dispositivi. Con ≈ 100 pF il tempo di salita resta ≈ 0,19 µs, sotto i 300 ns del Fast-mode (valore da memoria, UM10204 non letta). I punti di test TP5/TP6 servono a misurarlo.
 
-Condensatori e resistori sono stati scelti nel rispetto del package ≥ 0603 delle convenzioni. Nessun ferrite bead né induttore vicino al magnetometro (materiale ferromagnetico).
+## 3. Dove sta il magnetometro (S-IMU-03)
 
-## Risorse MCU
+Un filo con 10 A a 3 cm produce ≈ 67 µT, più del campo terrestre orizzontale (≈ 22 µT in Italia, valore da memoria). Un errore di 5° corrisponde a un disturbo di ≈ 2 µT. Nessuna distanza ottenibile su una scheda basta contro le correnti del pistone. La posizione serve a tenere lontani relè, induttori e ferro; le correnti forti si gestiscono nel firmware.
 
-| Segnale | Tipo | Vincolo |
-|---|---|---|
-| SDA / SCL | I²C comune (U23, U22, U_LVL) | Non su pin di strappo (GPIO0, 3, 45, 46); non GPIO14 (LED RGB del modulo). Pin da assegnare nell'editor |
-| INT1, INT2 (IMU), INT (MAG) | Non collegati | Il polling di ESPHome basta; nessun GPIO consumato |
+La regola di layout decisa dall'utente il 2026-10-22 è quindi:
+- magnetometro in un angolo, lontano da relè, induttori, ferro e piste di potenza;
+- piste di corrente inevitabili in coppia andata/ritorno affiancate.
 
-## Rischi e punti aperti
+Le distanze realizzate, misurate sul pick&place (Assumed: non validate al banco), sono:
 
-1. **Posizione del magnetometro (H3): decisa dall'utente il 2026-10-22, sulla scheda principale in un angolo lontano dai relè.** Vedi "Vincoli di layout". Rischio residuo: la distanza non basta contro le correnti del pistone (stima sotto), quindi il firmware deve escludere le letture durante i carichi forti. Il MMC5983MA ha un campo di disturbo di 10 G oltre il quale serve un SET/RESET di ripristino (datasheet, nota 6).
-2. **Budget dell'heading.** Errore di allineamento degli assi del chip: 1° tip. / 3° max (MEMSIC, tabella Specifications). I ±5° restano raggiungibili solo con calibrazione hard-iron/soft-iron sul camper montato. Il driver ESPHome `mmc5983` fa solo RESET a ogni lettura e non calcola l'heading: heading, calibrazione e compensazione dell'inclinazione vanno scritti nel firmware (vedi sotto).
-3. **Rampa dell'alimentazione.** Il datasheet MEMSIC indica un tempo di salita dell'alimentazione ≤ 5 ms. Non so quanto sale la 3V3 della scheda (Waveshare ESP32-S3-Tiny): **da misurare** o da leggere sul datasheet del regolatore. Con C_MAG_CAP da 10 µF la rampa dipende anche dal carico.
-4. **Offset dell'accelerometro.** ±20 mg tip. (1,15°) per LSM6DSOX: serve taratura dello zero a camper livellato; non si può omettere se vale il requisito ≤ 1°.
-5. **Orientamento relativo degli assi.** IMU e magnetometro vanno montati con gli assi allineati (stesso orientamento) per la compensazione dell'inclinazione: gli assi di ciascun package vanno letti sui disegni dei datasheet (non ancora annotati qui) e riportati sulla serigrafia. L'asse X dell'IMU va orientato rispetto alla marcia del camper.
-6. **Package LGA a pad nascosti** (LSM6DSOX 14 pad 2,5×3 mm, MMC5983MA 16 pad 3×3 mm): reflow con stencil, non saldabile a mano. Scostamento dalla convenzione "assemblaggio manuale + reflow": da confermare.
-7. **Footprint EasyEDA**: non verificato per entrambi i chip; codice LCSC dell'LSM6DSOXTR **da trovare** (C2655100 è dell'LSM6DSOTR), C404329 per il MMC5983MA con stock non confermato.
-8. **Capacità del bus (H5)**: non calcolata. Da stimare a layout (INA219 + due chip + tracce + eventuale connettore).
-9. **Schema U23 come disegnato dall'utente (2026-10-22): SDO/SA0 (pin 1) è scollegato (marcatore X).** L'ultimo bit dell'indirizzo I²C resta indefinito (il pin è un ingresso senza pull-up): **va collegato a GND** per 0x6A, come previsto in questa specifica. Il resto dello schema (SDx/SCx a GND, CS a 3V3, 100 nF su VDD e VDDIO, INT1/INT2/SDO_Aux/OSC_Aux non collegati) è conforme. Verificare in EasyEDA che l'incrocio del filo di VDDIO sul pin 5 con la linea di GND non abbia un punto di giunzione. I pull-up non erano visibili nel ritaglio.
-10. **Schema U22 come disegnato dall'utente (2026-10-22): conforme.** SCL/SDA ai pin 1 e 16, VDD a 3V3 con C16, SPI_CS a 3V3, VDDIO a 3V3 con C17, CAP al nodo 3V3 con C20 10 µF verso GND (ammesso per deduzione dalla nota MEMSIC "VDD and CAP pins are shorted together inside the device"; **non verificato sulla figura** dello schema applicativo, non leggibile dal testo estratto del PDF: il datasheet raccomanda solo i 10 µF sul pin CAP e non dice se collegare CAP al 3V3), GND ai pin 9 e 11, pin NC e INT con la X. Da controllare in EasyEDA: la linea SDA orizzontale incrocia la verticale di SCL verso U23 senza punto di giunzione (SCL e SDA non devono toccarsi); il tipo di C20 (X5R/X7R ≥ 10 V, capacità effettiva a 3,3 V).
+| Da | Distanza dal magnetometro |
+|---|---|
+| L1 (induttore del buck) e U17 (convertitore) | ≥ 52 mm |
+| Relè K1, K2, K3 | ≥ 54 mm |
+| Connettori di potenza | ≥ 64 mm |
+| Modulo U12 | ≈ 26 mm |
+| Transceiver CAN | ≈ 9,5 mm |
 
-## Vincoli di layout del magnetometro (decisione utente 2026-10-22; distanze Assumed)
+Il modulo e il transceiver sono vicini, ma non portano correnti forti né materiale magnetico significativo; il loro effetto va comunque misurato.
 
-Stima dell'ordine di grandezza (mia, non misurata): un filo rettilineo con corrente I a distanza r produce B = μ₀·I / (2π·r). Con la componente orizzontale del campo terrestre assunta ≈ 22 µT (valore **da memoria** per l'Italia, da verificare con un modello come WMM), un errore di heading di 5° corrisponde a un disturbo di circa 2 µT nel piano orizzontale. Per I = 10 A servirebbero r ≈ 1 m; a 3 cm il disturbo sarebbe ~67 µT, più del campo terrestre. Conseguenza: **la distanza sulla scheda attenua i relè e i segnali, non le correnti del pistone**; quelle si gestiscono nel firmware (punto 8).
+**Nel firmware:** l'heading non si aggiorna mentre pistone, valvola, pompa o altri carichi ≥ ≈ 1 A sono attivi; si mostra l'ultimo valore valido. La calibrazione va fatta con i relè in uno stato noto.
 
-*Shall (vincolanti):*
-1. U22 nell'angolo della scheda **più lontano da tutti i relè** (K-PH, K2/K3, i 4 relè generici) e dal ponte H/MOSFET del pistone. Distanza minima dai relè: **≥ 30 mm dal corpo del relè più vicino (Assumed, da validare con la misura al banco)**.
-2. **Nessuna pista di potenza** (pistone, valvola, ingresso batteria, 12 V di carico) a meno di **10 mm** dal chip, né sotto di esso su nessun layer. Le piste di corrente che non si possono allontanare si fanno **in coppia andata/ritorno affiancate**, per ridurre il campo esterno.
-3. **Nessun materiale ferromagnetico entro 15 mm (Assumed):** niente ferrite bead, induttori con nucleo, schermi in acciaio, connettori con corpo in acciaio, viti/distanziali in acciaio, magneti (buzzer, altoparlanti, relè reed). Scegliere pastiglie e distanziali in ottone, alluminio o plastica.
-4. **Piano di massa sotto il chip senza correnti di ritorno forti**: tagliare la corrente di ritorno dei carichi altrove (massa a stella già prevista per gli shunt, A5).
-5. **Condensatore CAP da 10 µF** vicinissimo al pin 10, ma con tracce corte: i picchi di corrente di SET/RESET (500 ns) non devono percorrere anelli grandi.
+**Allineamento degli assi.** IMU e magnetometro devono avere gli assi allineati per la compensazione dell'inclinazione. L'asse X va riportato in serigrafia e orientato rispetto alla marcia del camper.
 
-*Dovrebbe (raccomandazioni):*
-6. U23 **vicino a U22** e con la stessa orientazione degli assi (per la compensazione dell'inclinazione), ma l'IMU non è sensibile ai campi: la sua posizione è libera dentro quella zona.
-7. Zona del chip libera da componenti pesanti, vicino al bordo scheda, lontano dal connettore dei carichi; serigrafia con la freccia dell'asse X rivolta verso la marcia del camper e l'orientazione del chip.
-8. **Firmware:** non aggiornare l'heading mentre pistone, valvola o altri carichi ≥ ~1 A sono attivi (stato noto dal firmware e dalla corrente degli shunt), oppure compensare con la corrente misurata; riportare l'ultimo heading valido. Eseguire la calibrazione con i relè in stato noto e ripeterla se cambia.
+## 4. Il GPS (S-GPS-01)
 
-*Verifica a banco (aggiunta all'acceptance):* [B] con la scheda ferma e orientata, la variazione del campo magnetico misurato (modulo) fra carichi spenti e ciascun carico acceso resta **< 2 µT** (Assumed, deriva dal budget di 5° sopra); se no, riposizionare U22 o passare al satellite.
+Il GPS è un **modulo esterno a cavo**, collegato al connettore **U9**: JST B4B-XH-A, 4 poli, passo 2,5 mm.
 
-## Firmware ESPHome (sintesi, non provato)
+| Pin | Segnale |
+|---|---|
+| 1 | +5 V |
+| 2 | RX del modulo (← TX del C6) |
+| 3 | TX del modulo (→ RX del C6) |
+| 4 | GND |
 
-- `i2c:` a 400 kHz sui pin assegnati.
-- `lsm6ds` (categoria `motion`, indirizzo 0x6A), accelerometro a ±2 g o ±4 g; roll/pitch dalle accelerazioni. Il giroscopio non serve: spegnerlo/ignorarlo.
-- `mmc5983` per il campo X/Y/Z (indirizzo 0x30). Heading: calcolato con un `template` sensor partendo da campo calibrato e inclinazione. Eventuale componente esterno per la sequenza SET/RESET completa.
-- Calibrazione: offset dell'accelerometro (livellamento) e matrice/offset del magnetometro (rotazione del camper a 360°), salvati in configurazione.
+La piedinatura del connettore è Confirmed. Il modulo indicato è un GY-NEO6MV2 (NEO-6M), Assumed: tensione di alimentazione e livelli UART a 3,3 V vanno confermati sul pezzo, e baud e protocollo sono da definire.
 
-## Verifica (acceptance di REQ-IF-001)
+**Difetto del PCB (issue #11):** U9 ha il footprint del modulo NEO-6M intero (26 × 35 mm) invece di quello del connettore JST. Lo schematico è corretto; la correzione va fatta sul PCB della prossima revisione.
 
-- [B] Roll e pitch entro ±1° rispetto a una livella digitale, camper fermo.
-- [B] Heading entro ±5° rispetto a una bussola di riferimento dopo calibrazione, con carichi spenti e accesi (relè e pistone in azione).
-- [B] Lettura stabile con INA219 sullo stesso bus a 400 kHz; forme d'onda SDA/SCL con tempo di salita misurato.
+## 5. Rischi e limiti
 
-## Rilettura netlist (2026-10-28, `Hydronic System.tel`)
+- **Rampa del 3V3.** MEMSIC chiede che l'alimentazione salga in ≤ 5 ms. Il 3V3 viene dal regolatore del modulo ESP32-C6-Zero, con C16 e gli altri condensatori sul rail: il tempo di salita va misurato.
+- **Package LGA a pad nascosti.** Non si saldano a mano: servono stencil e reflow. La scheda rev. 1 è assemblata in fabbrica, quindi il rischio vale solo per eventuali riparazioni.
+- **Disturbi magnetici dei carichi:** si gestiscono nel firmware (§3), non con la distanza.
 
-- **U13 (LSM6DSOX)**: pin 1 (SDO/SA0), 2 (SDx), 3 (SCx), 6, 7 a GND; 5 (VDDIO) e 8 (VDD) a 3V3; 12 (CS) a 3V3; 13 SCL, 14 SDA; 4 (INT1), 9 (INT2), 10, 11 non collegati. **Conforme** alla specifica (indirizzo 0x6A; il difetto del punto 9, SA0 scollegato, è corretto).
-- **U11 (MMC5983MA)**: 1 SCL, 16 SDA, 2 (VDD), 4 (SPI_CS) e 13 (VDDIO) a 3V3, 9 e 11 a GND, 10 (CAP) a **C16 10 µF** verso GND (rete propria: il CAP non è collegato al 3V3 esternamente, ma il datasheet MEMSIC lo dà cortocircuitato a VDD all'interno, per cui equivale al nodo 3V3), pin 3, 5-8, 12, 14, 15 non collegati. **Conforme.** Il tempo di salita del 3V3 (≤ 5 ms, rischio 3) resta da misurare: il 3V3 è l'uscita dell'LDO del modulo, con C16 10 µF e il resto sul rail.
-- **Bus**: pull-up 2,2 kΩ su 3V3 (R54 SDA, R55 SCL); TP5 (SDA) e TP6 (SCL) per misurare il tempo di salita (acceptance [B]). Nessuna altra differenza con i punti 9 e 10 dei rischi.
-- **Vincoli di layout (aggiornamento dei componenti nominati):** i "relè" da tenere a ≥ 30 mm sono ora **K1, K2 (Omron G6K-2F SMD: AUX e telecamera) e K3 (TE RTE2xx, pistone)**; i 4 relè generici sono passati alla scheda elettrica. Il punto 3 (niente nucleo ferromagnetico entro 15 mm) va esteso a **L1 (18 µH del buck, commuta a 1,1 MHz con ondulazione ≈ 0,17 A)** e al modulo **U12 (schermo/porta USB-C)**; il punto 2 (piste di potenza ≥ 10 mm) alle piste del buck (L1, D17, C24) e degli shunt R20/R36/R45-R50. Posizione sul PCB **non leggibile dalla netlist**: da verificare a layout.
+## 6. Verifiche al banco
+
+- [B] Roll e pitch entro ±1° rispetto a una livella digitale, a camper fermo.
+- [B] Heading entro ±5° rispetto a una bussola di riferimento dopo la calibrazione, con i carichi spenti e accesi.
+- [B] Con la scheda ferma, variazione del modulo del campo fra carichi spenti e ciascun carico acceso < 2 µT; altrimenti si escludono le letture durante quel carico.
+- [B] Tempo di salita di SDA/SCL misurato su TP5/TP6, con tutti i dispositivi sul bus a 400 kHz.
+- [B] GPS: fix con il modulo reale alimentato dal `+5V`.
