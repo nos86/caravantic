@@ -1,0 +1,416 @@
+# Caravantic - scheda idraulica (H2O) - configurazione di TEST da banco.
+# Pin e logica: idraulica/spec_congelata.md (par. 3-12). Non e' il firmware definitivo.
+# Rete di test: Wi-Fi + API + web_server (Zigbee non incluso).
+
+substitutions:
+  name: caravantic-h2o-test
+  # Sensibilita' degli ingressi di corrente [V/A] e zero [V] (da calibrare)
+  pump_v_per_a: "0.248"
+  pump_zero_v: "0.0"
+  valve_v_per_a: "0.743"
+  valve_zero_v: "0.0"
+  motor_v_per_a: "0.248"
+  motor_zero_v: "0.0"
+  # Limiti di protezione [A]
+  motor_max_a: "7.0"        # S-LIN-05 (Confirmed)
+  pump_max_a: "8.0"         # PROVVISORIO: stallo assunto, pompa non misurata
+  valve_max_a: "2.5"        # PROVVISORIO: picco assunto 2 A
+  # Durate massime nel test
+  motor_timeout: 11s        # S-LIN-06
+  valve_timeout: 10s        # S-VLV-05
+  pump_timeout: 60s         # solo per il banco
+
+esphome:
+  name: ${name}
+  on_boot:
+    priority: 600
+    then:
+      - switch.turn_off: k1_enable
+      - switch.turn_off: k2_camera
+
+esp32:
+  board: esp32-c6-devkitc-1
+  variant: esp32c6
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+  level: DEBUG
+  hardware_uart: USB_SERIAL_JTAG   # UART0 (GP16/17) e' del GPS
+
+api:
+ota:
+  - platform: esphome
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "H2O-test"
+    password: !secret ap_password
+captive_portal:
+web_server:
+  port: 80
+
+# ---------------------------------------------------------------- bus
+i2c:
+  sda: GPIO18
+  scl: GPIO19
+  frequency: 100kHz
+  scan: true          # attesi: 0x30 0x40 0x41 0x49 0x6A
+
+one_wire:
+  - platform: gpio
+    pin: GPIO20
+
+uart:
+  id: gps_uart
+  tx_pin: GPIO16
+  rx_pin: GPIO17
+  baud_rate: 9600     # Assumed (NEO-6M di fabbrica)
+
+canbus:
+  - platform: esp32_can
+    id: can0
+    tx_pin: GPIO21
+    rx_pin: GPIO22
+    can_id: 0x100
+    bit_rate: 500kbps
+    on_frame:
+      - can_id: 0
+        can_id_mask: 0
+        then:
+          - lambda: |-
+              ESP_LOGI("can", "RX id=0x%03X len=%u", (unsigned) can_id, (unsigned) x.size());
+
+pca9554:
+  - id: io_exp        # non "exp": collide con exp() di math.h
+    address: 0x41     # PCA9536
+    pin_count: 4
+
+ads1115:
+  - id: adc
+    address: 0x49
+
+# ---------------------------------------------------------------- uscite
+# Le uscite di potenza sono interne: si comandano solo dagli script sotto,
+# che applicano interblocchi, tempi massimi e consensi.
+switch:
+  - {platform: gpio, id: valve_open,  pin: GPIO0, internal: true, restore_mode: ALWAYS_OFF, interlock: [valve_close], interlock_wait_time: 200ms}
+  - {platform: gpio, id: valve_close, pin: GPIO1, internal: true, restore_mode: ALWAYS_OFF, interlock: [valve_open], interlock_wait_time: 200ms}
+  - {platform: gpio, id: motor_dir,   pin: GPIO2, internal: true, restore_mode: ALWAYS_OFF}
+  - {platform: gpio, id: motor_ena,   pin: GPIO3, internal: true, restore_mode: ALWAYS_OFF}
+  - {platform: gpio, id: grey_drive,  pin: GPIO4, internal: true, restore_mode: ALWAYS_OFF}
+  - {platform: gpio, id: clean_drive, pin: GPIO5, internal: true, restore_mode: ALWAYS_OFF}
+  - {platform: gpio, id: pump_out,    pin: GPIO14, internal: true, restore_mode: ALWAYS_OFF}
+
+  - platform: gpio
+    id: k1_enable
+    name: "K1 Enable Switch (CN1, max 1 A)"
+    pin: {pca9554: io_exp,number: 2, mode: {output: true}}
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    id: k2_camera
+    name: "K2 Telecamera (CN3)"
+    pin: {pca9554: io_exp,number: 3, mode: {output: true}}
+    restore_mode: ALWAYS_OFF
+
+  - platform: template
+    id: pump
+    name: "Pompa"
+    restore_mode: ALWAYS_OFF
+    lambda: "return id(pump_out).state;"
+    turn_on_action:
+      - script.execute: pump_run
+    turn_off_action:
+      - script.execute: pump_stop
+
+binary_sensor:
+  - platform: gpio
+    id: ena_sw
+    name: "Switch di enabling"
+    pin: {pca9554: io_exp,number: 0, mode: {input: true}, inverted: true}
+    on_release:
+      - script.execute: pump_stop
+  - platform: gpio
+    id: act_rail
+    name: "Rail attuatori presente"
+    pin: {pca9554: io_exp,number: 1, mode: {input: true}, inverted: true}
+    on_release:
+      - script.execute: motor_stop
+      - script.execute: valve_stop
+
+button:
+  - platform: template
+    name: "STOP tutto"
+    on_press:
+      - script.execute: pump_stop
+      - script.execute: motor_stop
+      - script.execute: valve_stop
+  - platform: template
+    name: "Pistone avanti"
+    on_press:
+      - script.execute: {id: motor_move, forward: true}
+  - platform: template
+    name: "Pistone indietro"
+    on_press:
+      - script.execute: {id: motor_move, forward: false}
+  - platform: template
+    name: "Pistone stop"
+    on_press:
+      - script.execute: motor_stop
+  - platform: template
+    name: "Valvola apri"
+    on_press:
+      - script.execute: {id: valve_move, open: true}
+  - platform: template
+    name: "Valvola chiudi"
+    on_press:
+      - script.execute: {id: valve_move, open: false}
+  - platform: template
+    name: "Valvola stop"
+    on_press:
+      - script.execute: valve_stop
+  - platform: template
+    name: "CAN invia frame di prova"
+    on_press:
+      - canbus.send:
+          can_id: 0x100
+          data: [0xCA, 0x72, 0x00, 0x01]
+  - platform: restart
+    name: "Riavvia"
+
+# ---------------------------------------------------------------- sequenze
+script:
+  # --- pompa: solo con switch di enabling (S-PMP-07)
+  - id: pump_run
+    mode: restart
+    then:
+      - if:
+          condition:
+            binary_sensor.is_on: ena_sw
+          then:
+            - lambda: "id(pump_t0) = esphome::millis();"
+            - switch.turn_on: pump_out
+            - delay: ${pump_timeout}
+            - switch.turn_off: pump_out
+          else:
+            - logger.log: {level: WARN, format: "Pompa rifiutata: switch di enabling aperto"}
+  - id: pump_stop
+    then:
+      - script.stop: pump_run
+      - switch.turn_off: pump_out
+
+  # --- pistone: ENA off -> K3 -> ENA on (S-LIN-06), solo con rail presente
+  - id: motor_move
+    mode: restart
+    parameters:
+      forward: bool
+    then:
+      - switch.turn_off: motor_ena
+      - delay: 50ms
+      - if:
+          condition:
+            binary_sensor.is_on: act_rail
+          then:
+            - if:
+                condition:
+                  lambda: "return forward;"
+                then:
+                  - switch.turn_on: motor_dir
+                else:
+                  - switch.turn_off: motor_dir
+            - delay: 50ms
+            - lambda: "id(motor_t0) = esphome::millis();"
+            - switch.turn_on: motor_ena
+            - delay: ${motor_timeout}
+            - switch.turn_off: motor_ena
+            - delay: 50ms
+            - switch.turn_off: motor_dir
+          else:
+            - logger.log: {level: WARN, format: "Pistone rifiutato: rail attuatori assente"}
+  - id: motor_stop
+    mode: restart
+    then:
+      - script.stop: motor_move
+      - switch.turn_off: motor_ena
+      - delay: 50ms
+      - switch.turn_off: motor_dir
+
+  # --- valvola: un filo alla volta, con pausa (S-VLV-03)
+  - id: valve_move
+    mode: restart
+    parameters:
+      open: bool
+    then:
+      - switch.turn_off: valve_open
+      - switch.turn_off: valve_close
+      - delay: 300ms
+      - if:
+          condition:
+            binary_sensor.is_on: act_rail
+          then:
+            - lambda: |-
+                id(valve_t0) = esphome::millis();
+                if (open) id(valve_open).turn_on(); else id(valve_close).turn_on();
+            - delay: ${valve_timeout}
+            - switch.turn_off: valve_open
+            - switch.turn_off: valve_close
+          else:
+            - logger.log: {level: WARN, format: "Valvola rifiutata: rail attuatori assente"}
+  - id: valve_stop
+    then:
+      - script.stop: valve_move
+      - switch.turn_off: valve_open
+      - switch.turn_off: valve_close
+
+globals:
+  - {id: pump_t0, type: uint32_t, initial_value: "0"}
+  - {id: motor_t0, type: uint32_t, initial_value: "0"}
+  - {id: valve_t0, type: uint32_t, initial_value: "0"}
+
+# ---------------------------------------------------------------- misure
+sensor:
+  # Correnti: campionamento veloce interno (per le protezioni, blanking 200 ms)
+  - platform: ads1115
+    ads1115_id: adc
+    id: motor_raw
+    multiplexer: A0_GND
+    gain: 4.096
+    sample_rate: 860
+    update_interval: 50ms
+    internal: true
+    on_value:
+      - if:
+          condition:
+            lambda: |-
+              return id(motor_ena).state && esphome::millis() - id(motor_t0) > 200
+                && (x - ${motor_zero_v}) / ${motor_v_per_a} > ${motor_max_a};
+          then:
+            - logger.log: {level: ERROR, format: "Pistone: sovracorrente, STOP"}
+            - script.execute: motor_stop
+  - platform: ads1115
+    ads1115_id: adc
+    id: valve_raw
+    multiplexer: A1_GND
+    gain: 4.096
+    sample_rate: 860
+    update_interval: 50ms
+    internal: true
+    on_value:
+      - if:
+          condition:
+            lambda: |-
+              return (id(valve_open).state || id(valve_close).state) && esphome::millis() - id(valve_t0) > 200
+                && (x - ${valve_zero_v}) / ${valve_v_per_a} > ${valve_max_a};
+          then:
+            - logger.log: {level: ERROR, format: "Valvola: sovracorrente, STOP"}
+            - script.execute: valve_stop
+  - platform: ads1115
+    ads1115_id: adc
+    id: pump_raw
+    multiplexer: A2_GND
+    gain: 4.096
+    sample_rate: 860
+    update_interval: 50ms
+    internal: true
+    on_value:
+      - if:
+          condition:
+            lambda: |-
+              return id(pump_out).state && esphome::millis() - id(pump_t0) > 200
+                && (x - ${pump_zero_v}) / ${pump_v_per_a} > ${pump_max_a};
+          then:
+            - logger.log: {level: ERROR, format: "Pompa: sovracorrente, STOP"}
+            - script.execute: pump_stop
+
+  # Copie pubblicate (1 s): tensione grezza e corrente
+  - {platform: template, name: "Pistone V", unit_of_measurement: V, accuracy_decimals: 3, update_interval: 1s, lambda: "return id(motor_raw).state;"}
+  - {platform: template, name: "Valvola V", unit_of_measurement: V, accuracy_decimals: 3, update_interval: 1s, lambda: "return id(valve_raw).state;"}
+  - {platform: template, name: "Pompa V", unit_of_measurement: V, accuracy_decimals: 3, update_interval: 1s, lambda: "return id(pump_raw).state;"}
+  - {platform: template, name: "Pistone I", unit_of_measurement: A, accuracy_decimals: 2, update_interval: 1s, lambda: "return (id(motor_raw).state - ${motor_zero_v}) / ${motor_v_per_a};"}
+  - {platform: template, name: "Valvola I", unit_of_measurement: A, accuracy_decimals: 2, update_interval: 1s, lambda: "return (id(valve_raw).state - ${valve_zero_v}) / ${valve_v_per_a};"}
+  - {platform: template, name: "Pompa I", unit_of_measurement: A, accuracy_decimals: 2, update_interval: 1s, lambda: "return (id(pump_raw).state - ${pump_zero_v}) / ${pump_v_per_a};"}
+
+  # Sonda grigie: lettura solo durante l'impulso (interval sotto)
+  - platform: ads1115
+    ads1115_id: adc
+    id: grey_v
+    name: "Grigie sonda V"
+    multiplexer: A3_GND
+    gain: 4.096
+    sample_rate: 860
+    accuracy_decimals: 3
+    update_interval: never
+
+  # Livello chiare: INA219, lettura solo durante l'eccitazione
+  - platform: ina219
+    id: ina_level
+    address: 0x40
+    shunt_resistance: 3.9 ohm
+    max_voltage: 16V          # BRNG 16 V
+    max_current: 0.01A        # 39 mV su 3,9 ohm -> PGA /1
+    update_interval: never
+    bus_voltage: {id: lvl_vbus, name: "Chiare V sender", accuracy_decimals: 3}
+    shunt_voltage: {id: lvl_vsh, name: "Chiare V shunt", accuracy_decimals: 5}
+  - platform: template
+    id: lvl_rs
+    name: "Chiare resistenza sender"
+    unit_of_measurement: "Ω"
+    accuracy_decimals: 1
+    update_interval: never
+    lambda: |-
+      float v = id(lvl_vbus).state;
+      float i = id(lvl_vsh).state / 3.9f - 20e-6f - v / 320000.0f;
+      if (i < 1e-3f) return NAN;   // sender aperto / non collegato
+      return v / i;
+
+  - platform: dallas_temp
+    name: "Chiare temperatura"
+    update_interval: 10s
+
+  # IMU e magnetometro (valori grezzi, senza calibrazione)
+  - platform: mmc5983
+    address: 0x30
+    field_strength_x: {name: "Mag X"}
+    field_strength_y: {name: "Mag Y"}
+    field_strength_z: {name: "Mag Z"}
+    update_interval: 2s
+
+text_sensor:
+  - platform: template
+    id: grey_state
+    name: "Grigie stato"
+    update_interval: never
+
+gps:
+  uart_id: gps_uart
+  latitude: {name: "GPS latitudine"}
+  longitude: {name: "GPS longitudine"}
+  satellites: {name: "GPS satelliti"}
+
+interval:
+  - interval: 5s
+    then:
+      # sonda grigie (S-GRY-03/04), senza isteresi ne' conferma su 3 letture
+      - switch.turn_on: grey_drive
+      - delay: 50ms
+      - component.update: grey_v
+      - delay: 20ms
+      - switch.turn_off: grey_drive
+      - text_sensor.template.publish:
+          id: grey_state
+          state: !lambda |-
+            float v = id(grey_v).state;
+            if (std::isnan(v)) return std::string("n/d");
+            if (v < 0.5f) return std::string("GUASTO");
+            if (v < 2.0f) return std::string("PIENO");
+            return std::string("vuoto");
+      # livello chiare: l'INA219 di ESPHome media 128 campioni (~140 ms),
+      # quindi l'impulso e' piu' lungo di quello di spec (S-CLN-03): solo test
+      - switch.turn_on: clean_drive
+      - delay: 300ms
+      - component.update: ina_level
+      - delay: 50ms
+      - switch.turn_off: clean_drive
+      - component.update: lvl_rs
