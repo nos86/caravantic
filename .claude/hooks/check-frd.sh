@@ -23,10 +23,6 @@ done
 for id in $(grep -E '^\| (~~)?OPEN-' "$frd" | awk -F'|' '{print $(NF-1)}' | grep -o '[A-Z]\{2,5\}-[0-9]\{3\}' | sort -u); do
   grep -q "^\*\*REQ-$id\*\*" "$frd" || err="$err\n- REQ-$id citato nei punti aperti ma non definito"
 done
-# 5. Riferimenti a file di old/ inesistenti
-for p in $(grep -o 'old/[A-Za-z0-9_./-]*\.md' "$frd" | sort -u); do
-  [ -f "${CLAUDE_PROJECT_DIR:-.}/$p" ] || err="$err\n- Riferimento a file inesistente: $p"
-done
 if [ -n "$err" ]; then
   printf 'Controllo coerenza docs/frd.md fallito:%b\n' "$err" >&2
   exit 2

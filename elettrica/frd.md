@@ -1,6 +1,6 @@
 # Caravantic — scheda elettrica: requisiti
 
-Status: **Draft** · Derivato da [`../docs/frd.md`](../docs/frd.md) (divisione in due PCB, 2026-10-26). Contesto, requisiti comuni, riuso da `old/` e storico revisioni restano nel FRD comune. Scheda sorella: [`../idraulica/frd.md`](../idraulica/frd.md).
+Status: **Draft** · Derivato da [`../docs/frd.md`](../docs/frd.md) (divisione in due PCB, 2026-10-26). Contesto, requisiti comuni, riuso dalla rev. 1 e storico revisioni restano nel FRD comune. Scheda sorella: [`../idraulica/frd.md`](../idraulica/frd.md).
 
 **Perimetro (Confirmed, utente 2026-10-26):** shunt, inverter, relè globale. Il **relè globale** non era nel FRD precedente: requisiti da scrivere (vedi §3, NEW-2). L'assegnazione dei singoli REQ a questa scheda è **Assumed** (da rivedere insieme).
 

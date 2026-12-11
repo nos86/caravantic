@@ -2,7 +2,6 @@
 
 Sistema di bordo (due PCB: idraulica ed elettrica) per il camper (Fiat Ducato X244, 2005, 2.3 JTD — Marlin 65G), integrata in Home Assistant.
 
-> Il progetto rev. 1 (IO-board multi-nodo CANopen) è archiviato in [`old/`](old/). Le parti riutilizzabili sono mappate in [`docs/frd.md`](docs/frd.md) §5.
 
 ## Funzioni richieste
 
@@ -29,7 +28,6 @@ Sistema di bordo (due PCB: idraulica ed elettrica) per il camper (Fiat Ducato X2
 | `docs/` | Specifica funzionale e registro componenti **comuni** |
 | `hardware/` | Parti comuni (ingressi, IMU, mappa pin), datasheet, progetto EasyEDA |
 | `firmware/` | Firmware rev. 2 |
-| `old/` | Progetto rev. 1 archiviato — solo consultazione |
 
 ## Stato
 

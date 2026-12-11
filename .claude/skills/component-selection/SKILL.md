@@ -18,7 +18,7 @@ Argomento: $ARGUMENTS
 - Al massimo 3 candidati. Tabella: parametro | richiesto | candidato A | B | C | margine.
 - Applica derating: tensione ≥ 1,25× il caso peggiore continuo salvo diversa prescrizione; corrente e dissipazione alla temperatura massima, non a 25 °C.
 - Vincoli di produzione da `caravantic-conventions` (package, assemblaggio manuale, disponibilità LCSC).
-- Preferisci componenti già in BOM o già usati in `old/` se soddisfano il requisito: una riga di BOM in meno.
+- Preferisci componenti già in BOM o già usati nella rev. 1 se soddisfano il requisito: una riga di BOM in meno.
 
 ## 3. Verifica
 

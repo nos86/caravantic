@@ -14,7 +14,7 @@ Sistema di bordo su **due schede** (vedi §1.1) installato nel camper (Ducato X2
 
 ## 1.1 Divisione in due PCB (decisione utente, 2026-10-26)
 
-Il progetto è diviso in **due schede** (Confirmed). Specifiche e dettagli di implementazione sono nelle cartelle di scheda; qui restano contesto, requisiti trasversali, punti aperti comuni, riuso da `old/` e storico.
+Il progetto è diviso in **due schede** (Confirmed). Specifiche e dettagli di implementazione sono nelle cartelle di scheda; qui restano contesto, requisiti trasversali, punti aperti comuni, riuso dalla rev. 1 e storico.
 
 | Scheda | Cartella | Perimetro | REQ assegnati (Assumed) |
 |---|---|---|---|
@@ -33,7 +33,7 @@ Stato: Confirmed = dichiarato dall'utente · Assumed = ipotesi da confermare · 
 *Rationale:* ripreso da rev. 1 e FRD positioning board. *Acceptance:* funzionamento a 10,0 V e 14,6 V; −16 V per 5 min senza danno.
 
 **REQ-EL-002** (Must, Assumed) — **Replicato su ciascuna scheda** (fusibile e connettore propri; masse unite in un solo punto a stella, come IF-005; Confirmed 2026-10-26). Catena di ingresso con rating ≥ 40 V e clamp TVS con V_C < rating del regolatore, impedenza serie conteggiata.
-*Rationale:* bus condiviso con inverter 2000 W e caricabatterie. Riuso diretto di `old/hardware/schematics/01-power-supply.md` §1.
+*Rationale:* bus condiviso con inverter 2000 W e caricabatterie. Riuso diretto della catena d'ingresso della rev. 1 (storia git).
 
 
 
@@ -80,21 +80,9 @@ _I punti aperti specifici di scheda sono in `idraulica/frd.md` e `elettrica/frd.
 ## 4. Registro assunzioni
 
 
-## 5. Mappa di riuso da `old/`
+## 5. Riuso dalla rev. 1
 
-| Parte rev. 1 | Riuso in rev. 2 | Note |
-|---|---|---|
-| Catena di ingresso (PTC, P-MOSFET ideal-diode + zener, TVS V_C < 40 V, filtro EMI depopolato) — `01-power-supply.md` §1 | **Sì, integrale** | |
-| Power-latch / WAKEUP opto — `01` §2 | Valutare | Dipende da OPEN-08 |
-| Ingresso opto 12 V (variante II) — `03-inputs.md` §6 | **Sì** → ingressi cellula/cabina | |
-| Protezione pin ADC (R serie + clamp, fault 24 V), fondo scala ≤ 2,45 V, solo ADC1 — `03` §2, §5.5 | **Sì** → livello, temperatura | |
-| Stadio relè IM06 + BSS138 + pull-down — `04b` | **Sì** → relè telecamera | Se I_cam ≤ 2 A |
-| Sense INA180 + shunt — `05-motors.md` §4 | **Sì** → corrente valvola/pistone | Rivalutare shunt e gain sulle correnti reali |
-| Vincoli MCU (ADC1, no strapping su uscite, stato sicuro) — `02-mcu.md` §2.2 | **Sì** | |
-| IMU, GPS, livello — `frd-positioning-board.md` (Project) | **Sì** | HMC5883L: verificare disponibilità |
-| CANopen multi-nodo, LSS, I/O expander, stepper, servo, 4 uscite configurabili | **No** | Fuori perimetro rev. 2 |
-| `clean_water/clean_water.eprj2` (EasyEDA) | Da verificare | Contenuto non ancora esaminato |
-
+L'archivio della rev. 1 (`old/`) è stato rimosso il 2026-12-11: resta consultabile nella storia git (commit precedenti a quella data). Le parti riusate sono già integrate nei requisiti delle schede.
 
 ## 7. Storico revisioni
 
@@ -143,3 +131,4 @@ _I punti aperti specifici di scheda sono in `idraulica/frd.md` e `elettrica/frd.
 | 2026-11-04 | Scheda idraulica: nuovo REQ-EL-015 (sopravvivenza allo sgancio del BMS per sovracorrente > 200 A, sorgenti MPPT/DC-DC/inverter attive; nessun funzionamento richiesto durante l'interruzione, ripartenza automatica). Livello/durata della sovratensione e perimetro carichi: punto aperto in `idraulica/frd.md` | Decisione utente (scenario e criterio); valori Assumed |
 | 2026-12-10 | Scheda idraulica rev. 1 chiusa: requisiti allineati allo schematico EasyEDA (mappa dell'expander, `SIG_ENA_SW` su GP15, contatto della telecamera su `Vmot`, pilota della pompa su `Vin`, R56 montata); assegnati EL-014/015/016 e IF-013; scostamenti in `idraulica/frd.md` §5 | Chiusura rev. 1 |
 | 2026-12-10 | Documentazione della scheda idraulica riscritta in forma discorsiva (`idraulica/frd.md` e fogli `idraulica/schematic/a2…a10`); la specifica congelata del 2026-11-18 è fusa in quei file (ID `S-*` conservati) | Chiusura rev. 1 |
+| 2026-12-11 | Rimossi `old/` (archivio rev. 1, resta nella storia git) e `sim/` di root (runner generico non usato) | Pulizia repo, decisione utente |

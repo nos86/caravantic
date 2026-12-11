@@ -19,7 +19,7 @@ Totale esposto: 34, coerente col dato "34 GPIO" della wiki Waveshare.
 
 **Esclusi dall'assegnazione:**
 - **IO3** (strapping) e **IO45** (strapping): vedi regola di progetto, nessuna uscita/LED su pin di strappo (IO0 e IO46 non sono esposti).
-- **IO38**: nello schematico Waveshare il pin DI del LED WS2812B (LED1, con pull-up R1 10 kΩ) è su **IO38**, non su IO14. I documenti rev. 1 (`old/.../02-mcu.md`) e i fogli a4 e a7 dicono "non GPIO14" prendendo il dato dall'esempio Arduino della wiki, che a sua volta avverte che i pin vanno adattati: **IO14 è libero, IO38 no**. Da riconfermare sul modulo reale.
+- **IO38**: nello schematico Waveshare il pin DI del LED WS2812B (LED1, con pull-up R1 10 kΩ) è su **IO38**, non su IO14. I documenti rev. 1 (storia git) e i fogli a4 e a7 dicono "non GPIO14" prendendo il dato dall'esempio Arduino della wiki, che a sua volta avverte che i pin vanno adattati: **IO14 è libero, IO38 no**. Da riconfermare sul modulo reale.
 
 Disponibili: **17 sull'header** (IO1, 2, 4…18) + TX/RX + **12 sui pad** (IO21, 33…37, 39…42, 47, 48).
 

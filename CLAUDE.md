@@ -9,7 +9,6 @@ Scheda singola per camper Fiat Ducato X244 (2005, 2.3 JTD), Marlin 65G. ESPHome 
 - `docs/components.md` — registro componenti **comuni** (creato dalla skill `component-selection`; i componenti di scheda vanno nel `components.md` della scheda).
 - `hardware/` — parti comuni dello schematico (a1 ingressi, a7 IMU, a8 mappa pin), datasheet e progetto EasyEDA rev. 2 (accessibile via MCP `easyeda-pro`).
 - `firmware/` — firmware ESPHome rev. 2.
-- `old/` — progetto rev. 1 archiviato. **Sola lettura** (un hook blocca le modifiche). Da consultare per il riuso: la mappa è in `docs/frd.md` §5.
 
 ## Regole di lavoro
 
@@ -23,7 +22,7 @@ Scheda singola per camper Fiat Ducato X244 (2005, 2.3 JTD), Marlin 65G. ESPHome 
 ## Automazioni attive (`.claude/`)
 
 - Hook `SessionStart`: riassume i punti aperti dei tre FRD.
-- Hook `PreToolUse`: blocca modifiche a `old/` e ai file binari EasyEDA (`*.eprj2`).
+- Hook `PreToolUse`: blocca modifiche ai file binari EasyEDA (`*.eprj2`).
 - Hook `PostToolUse`: dopo ogni modifica a `*.md` in `docs/`, `idraulica/`, `elettrica/` verifica la coerenza dei tre FRD (`docs/`, `idraulica/`, `elettrica/`) (ID duplicati, stato/priorità mancanti, riferimenti OPEN/REQ orfani).
 - Skill: `hardware-requirements-engineer`, `caravantic-conventions`, `component-selection`, `/schematic-review`.
 - Agente: `datasheet-verifier` — verifica indipendente dei dati di componente.
