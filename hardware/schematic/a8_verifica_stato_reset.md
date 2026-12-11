@@ -23,10 +23,10 @@ Un GPIO con weak pull-up e una rete verso massa formano un partitore a partire d
 | Ingressi opto (`SIG_CAB`, `SIG_CEL`, `SIG_AUX1/2`, `SIG_INVERTER_12V/REQ`): pull-up 12 kΩ a 3V3 | verso 3V3 | resta alto | **nessuno**; il weak pull-up in parallelo aumenta il carico del collettore dell'opto da 0,28 a 0,35 mA a nodo basso (+27 %) | vedi §4 |
 | I²C (SDA/SCL, pull-up 2,2 kΩ), 1-Wire (4,7 kΩ), UART (GP16/17) | verso 3V3 | resta alto | **nessuno** | GP16…GP22 |
 
-## 3. Scelte di mappa che ne derivano (applicate in `board-h2o/schematic/a8_mappa_pin.md`)
+## 3. Scelte di mappa che ne derivano (applicate in `board-h2o/requirements/05-controller-comms-aux-io.md`)
 
 - **Tutte le uscite attive alte su pin senza pull** (valvola, pistone, 4 relè, inverter, relè globale, DE/RE): già così.
-- **Idraulica, rev. 2026-10-26 (2):** con i 4 relè generici passati all'elettrica e solo pin perimetrali, tutte le 7 uscite (valvola ×2, pistone ×2, telecamera, `WASTE_TANK_CMD` su GP4, `CLEAN_TANK_CMD` su GP5) stanno su pin sicuri; `SIG_AUX2` su GP15, `SIG_ACT_RAIL` su GP21, `SIG_EN_SW` su GP22 (ingressi opto, innocui). Il compromesso su R39/GP21 non serve più. Mappa completa in `board-h2o/schematic/a8_mappa_pin.md`.
+- **Idraulica, rev. 2026-10-26 (2):** con i 4 relè generici passati all'elettrica e solo pin perimetrali, tutte le 7 uscite (valvola ×2, pistone ×2, telecamera, `WASTE_TANK_CMD` su GP4, `CLEAN_TANK_CMD` su GP5) stanno su pin sicuri; `SIG_AUX2` su GP15, `SIG_ACT_RAIL` su GP21, `SIG_EN_SW` su GP22 (ingressi opto, innocui). Il compromesso su R39/GP21 non serve più. Mappa completa in `board-h2o/requirements/05-controller-comms-aux-io.md`.
 - (Storico, rev. precedente) `WASTE_TANK_CMD` su GP15; `CLEAN_TANK_CMD` su GP21 con R39 ≤ 4,7 kΩ per azzerare ≈ 3,5…5,5 mA al boot.
 
 ## 4. Mitigazioni firmware (Assumed)

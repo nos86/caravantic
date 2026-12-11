@@ -1,6 +1,6 @@
 # Caravantic — scheda elettrica: requisiti
 
-Status: **Draft** · Derivato da [`../docs/frd.md`](../docs/frd.md) (divisione in due PCB, 2026-10-26). Contesto, requisiti comuni, riuso dalla rev. 1 e storico revisioni restano nel FRD comune. Scheda sorella: [`../board-h2o/frd.md`](../board-h2o/frd.md).
+Status: **Draft** · Derivato da [`../docs/frd.md`](../docs/frd.md) (divisione in due PCB, 2026-10-26). Contesto, requisiti comuni, riuso dalla rev. 1 e storico revisioni restano nel FRD comune. Scheda sorella: [`../board-h2o/`](../board-h2o/).
 
 **Perimetro (Confirmed, utente 2026-10-26):** shunt, inverter, relè globale. Il **relè globale** non era nel FRD precedente: requisiti da scrivere (vedi §3, NEW-2). L'assegnazione dei singoli REQ a questa scheda è **Assumed** (da rivedere insieme).
 
@@ -47,6 +47,8 @@ Prescrizioni:
 *Acceptance:* [D] analisi per impulso: corrente e energia su ogni componente del percorso d'ingresso entro i limiti del datasheet (impulsivi per resistori e diodi). Nessun generatore ISO disponibile al banco.
 *Rischio accettato (utente, 2026-10-08):* il resistore serie R1 è un **0805**. Nel load dump Test A (101 V, 400 ms) dissipa circa 1,1 W (174 mJ), 9 volte la potenza nominale standard di un CRCW0805 (0,125 W; il datasheet Vishay prova il sovraccarico a 2,5× per 5 s). La tenuta al load dump **non è dimostrabile** con un 0805; se si rompe il canale legge "inattivo". Gli altri impulsi (1, 2a, 3a/3b) vanno ancora verificati sulle curve di impulso del resistore (non lette). Il load dump potrebbe non arrivare al nodo se l'alternatore dell'X244 ha una soppressione integrata (non verificato).
 
+**REQ-EL-005** (Must, Confirmed) — **4 uscite a relè generiche, contatto N.O.** (Confirmed, utente 2026-10-14). Portata dei contatti e carichi per canale sono da definire (OPEN-13); se ≤ 2 A, si riusa lo stadio relè della rev. 1 (IM06 + BSS138) replicato quattro volte. Spostate sulla scheda elettrica dall'utente il 2026-10-26; requisito trasferito qui dall'FRD dell'idraulica il 2026-12-11.
+
 ### 1.2 Interfaccia / protocollo
 
 **REQ-IF-005** (Must, Confirmed) — 2 ingressi per shunt 200 A / 75 mV montati **sul negativo** (low-side), corrente **bidirezionale ±200 A** su entrambi: ±75 mV differenziali (0,375 mV/A).
@@ -72,7 +74,7 @@ Funzioni: (a) lettura stato LED verde (POWER) e rosso (FAULT); (b) comando on/of
 **REQ-IF-008** (Must, Confirmed) — Modbus RTU su RS485 verso meter SDM120 (board = master).
 
 **REQ-IF-010** (Must, Confirmed) — Il bus RS485 della board è **multi-drop ed estendibile** a slave futuri (es. slave diagnosi motore). Connettore con +12 V, GND, A, B per alimentare gli slave. Terminazione inseribile. Corrente massima erogabile agli slave da definire (OPEN-11).
-*Scheda (Assumed, 2026-10-26):* RS485 sulla scheda elettrica (SDM120, IF-008). Con un MCU per scheda e nessun link diretto, il bus **non è più condiviso** col comando cabina (vedi OPEN-07 in `board-h2o/frd.md`).
+*Scheda (Assumed, 2026-10-26):* RS485 sulla scheda elettrica (SDM120, IF-008). Con un MCU per scheda e nessun link diretto, il bus **non è più condiviso** col comando cabina (vedi OPEN-07 → NS-COM-10 in `board-h2o/requirements/05-controller-comms-aux-io.md`).
 
 ## 2. Punti aperti
 
@@ -81,5 +83,6 @@ Funzioni: (a) lettura stato LED verde (POWER) e rosso (FAULT); (b) comando on/of
 | OPEN-02 | **[Riaperto 2026-10-17]** Connettore RJ45 e piedinatura forniti da Renogy (IF-007). Restano: verifica piedinatura sul pezzo (lettura del disegno confermata 2026-10-17); selettore 0/I/II presente?; misure sul pezzo per pin in OFF/ON/FAULT (+12 V a vuoto, VIN a contatto aperto e chiuso con corrente, livello e corrente dei pin LED, verso del LED nel remote) | IF-007 |
 | OPEN-12 | Uscita "stato cellula" della centralina: modello della centralina, tipo di uscita (high-side 12 V / open-collector / contatto), livelli a cellula ON e OFF | EL-006 |
 | OPEN-06 | Shunt: confermare precisione (1 %) e risoluzione (0,1 A); lunghezza cavi Kelvin | IF-005 |
+| OPEN-13 | 4 relè generici: carichi previsti per canale, corrente e tensione dei contatti, solo 12 V DC o anche 230 V AC, assorbimento delle bobine | EL-005 |
 | NEW-2 | **Relè globale**: funzione (stacco generale servizi? su quale linea?), corrente/tensione contatti, comando e stato (NA/NC, fail-safe), protezione e misura. **Vincolo (Confirmed, utente 2026-10-26): il relè globale non deve togliere l'alimentazione all'MCU.** Nessun requisito scritto: usare la skill `hardware-requirements-engineer` | — |
 

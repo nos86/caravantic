@@ -10,7 +10,7 @@ Argomento: $ARGUMENTS
 
 ## 1. Requisito
 
-- Individua i `REQ-*` in `docs/frd.md` che il componente deve soddisfare. Se non esistono o sono `Open` nei parametri che decidono la scelta, **fermati** e usa la skill `hardware-requirements-engineer` prima di proporre part number.
+- Individua i requisiti (`REQ-*` in `docs/frd.md` / `board-thunder/frd.md`, `H2O-*` in `board-h2o/requirements/`) che il componente deve soddisfare. Se non esistono o sono `Open` nei parametri che decidono la scelta, **fermati** e usa la skill `hardware-requirements-engineer` prima di proporre part number.
 - Elenca i parametri decisivi con il valore richiesto e il caso peggiore (tensione max 16 V continui / transitori, temperatura −10…+60 °C salvo diverso REQ-ENV).
 
 ## 2. Candidati

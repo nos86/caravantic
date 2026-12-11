@@ -18,7 +18,7 @@ Il progetto è diviso in **due schede** (Confirmed). Specifiche e dettagli di im
 
 | Scheda | Cartella | Perimetro | REQ assegnati (Assumed) |
 |---|---|---|---|
-| Idraulica | [`board-h2o/`](../board-h2o/frd.md) | acque chiare, acque grigie, pompa, motori | EL-003, EL-004, EL-005 (→ elettrica, da assegnare), EL-010, EL-011, EL-012, EL-013, EL-014, EL-015, EL-016, IF-001, IF-002, IF-003, IF-004, IF-009 (fuori perimetro nella rev. 1), IF-011, IF-013 |
+| Idraulica | [`board-h2o/`](../board-h2o/) | acque chiare, acque grigie, pompa, motori | requisiti rinumerati `H2O-*` in [`board-h2o/requirements/`](../board-h2o/requirements/README.md) (ex EL-003, EL-004, EL-010…016, IF-001…004, IF-009, IF-011, IF-013; corrispondenza nell'indice). EL-005 → elettrica |
 | Elettrica | [`board-thunder/`](../board-thunder/frd.md) | shunt, inverter, relè globale | IF-005, IF-007, IF-008, IF-010, EL-006, EL-008, EL-009 |
 
 **Assegnati il 2026-10-26 (Confirmed):** IF-001 (IMU/magnetometro) e IF-002 (GPS) → idraulica; IF-010 (RS485, Assumed) → elettrica. **Replicati su entrambe:** EL-001, EL-002. **Non ancora assegnati:** EL-007 e ENV-001 (valgono per entrambe). Ingressi: EL-006/008/009 → elettrica (IN-AUX2 sull'idraulica, **non realizzato** nella rev. 1: il segnale è diventato l'uscita EL-016). Rimosso: IF-012. Cambiato: SW-001 (ESP32-C6-Zero, Zigbee). Mappa pin (a8) e ingressi (a1) in `hardware/schematic/` **da rifare** (OPEN-17).
@@ -73,9 +73,9 @@ Stato: Confirmed = dichiarato dall'utente · Assumed = ipotesi da confermare · 
 | OPEN-11 | Corrente da erogare agli slave RS485 su +12 V | IF-010 |
 | ~~OPEN-16~~ | Chiuso 2026-10-26: Ethernet rimosso (IF-012 Won't). Mappa pin ed expander da rifare per scheda su ESP32-C6-Zero (vedi OPEN-17) | IF-012 |
 
-| OPEN-17 | **[Ridotto 2026-10-26]** Decisi: un ESP32-C6-Zero per scheda, Zigbee primario/Wi-Fi OTA, nessun link diretto, alimentazioni indipendenti, IMU+GPS sull'idraulica, RS485 e IN-CAB/IN-CEL/IN-AUX1 sull'elettrica, IN-AUX2 sull'idraulica. Restano: EL-007 (consumo a riposo, per scheda); massa e cavo di alimentazione fra le schede; mappa pin per scheda **proposta il 2026-10-26** in `board-h2o/schematic/a8_mappa_pin.md` ed `board-thunder/schematic/a8_mappa_pin.md` (senza expander I²C, da confermare; strapping GP4/5/15 **chiusi sul datasheet v1.5 il 2026-10-26**: liberi come I/O; nuova regola: uscite di sicurezza solo sui 9 pin senza pull al reset, vedi `hardware/schematic/a8_esp32_c6_zero_pinout.md` §4; restano variante Zero vs Zero-B, FH4 vs FH8, schema Waveshare non letto, eFuse di fabbrica) | EL-007 |
+| OPEN-17 | **[Ridotto 2026-10-26]** Decisi: un ESP32-C6-Zero per scheda, Zigbee primario/Wi-Fi OTA, nessun link diretto, alimentazioni indipendenti, IMU+GPS sull'idraulica, RS485 e IN-CAB/IN-CEL/IN-AUX1 sull'elettrica, IN-AUX2 sull'idraulica. Restano: EL-007 (consumo a riposo, per scheda); massa e cavo di alimentazione fra le schede; mappa pin per scheda **proposta il 2026-10-26** in `board-h2o/requirements/05-controller-comms-aux-io.md` ed `board-thunder/schematic/a8_mappa_pin.md` (senza expander I²C, da confermare; strapping GP4/5/15 **chiusi sul datasheet v1.5 il 2026-10-26**: liberi come I/O; nuova regola: uscite di sicurezza solo sui 9 pin senza pull al reset, vedi `hardware/schematic/a8_esp32_c6_zero_pinout.md` §4; restano variante Zero vs Zero-B, FH4 vs FH8, schema Waveshare non letto, eFuse di fabbrica) | EL-007 |
 
-_I punti aperti specifici di scheda sono in `board-h2o/frd.md` e `board-thunder/frd.md`._
+_I punti aperti specifici di scheda sono nei next step di `board-h2o/requirements/` e in `board-thunder/frd.md`._
 
 ## 4. Registro assunzioni
 
@@ -132,3 +132,4 @@ L'archivio della rev. 1 (`old/`) è stato rimosso il 2026-12-11: resta consultab
 | 2026-12-10 | Scheda idraulica rev. 1 chiusa: requisiti allineati allo schematico EasyEDA (mappa dell'expander, `SIG_ENA_SW` su GP15, contatto della telecamera su `Vmot`, pilota della pompa su `Vin`, R56 montata); assegnati EL-014/015/016 e IF-013; scostamenti in `board-h2o/frd.md` §5 | Chiusura rev. 1 |
 | 2026-12-10 | Documentazione della scheda idraulica riscritta in forma discorsiva (`board-h2o/frd.md` e fogli `board-h2o/schematic/a2…a10`); la specifica congelata del 2026-11-18 è fusa in quei file (ID `S-*` conservati) | Chiusura rev. 1 |
 | 2026-12-11 | Rimossi `old/` (archivio rev. 1, resta nella storia git) e `sim/` di root (runner generico non usato) | Pulizia repo, decisione utente |
+| 2026-12-11 | Scheda h2o: requisiti in inglese, rinumerati `H2O-<AREA>-NNN` in 5 aree (`board-h2o/requirements/`), con dimensionamento e next step; `frd.md` e `schematic/` di scheda eliminati. REQ-EL-005 e OPEN-13 spostati su board-thunder | Decisione utente |

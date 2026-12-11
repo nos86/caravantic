@@ -1,6 +1,6 @@
 # A8 — Mappa pin: GPIO nativi ed expander I²C
 
-> **SUPERATA il 2026-10-26** (REQ-SW-001: due schede con ESP32-C6-Zero, IF-012 Ethernet rimosso). Sostituita da [`a8_esp32_c6_zero_pinout.md`](a8_esp32_c6_zero_pinout.md) (modulo) e dalle mappe di scheda `board-h2o/schematic/a8_mappa_pin.md` ed `board-thunder/schematic/a8_mappa_pin.md` (senza expander). Conservata come riferimento: i nomi di rete e l'analisi del bus I²C (§2.4) restano utili.
+> **SUPERATA il 2026-10-26** (REQ-SW-001: due schede con ESP32-C6-Zero, IF-012 Ethernet rimosso). Sostituita da [`a8_esp32_c6_zero_pinout.md`](a8_esp32_c6_zero_pinout.md) (modulo) e dalle mappe di scheda `board-h2o/requirements/05-controller-comms-aux-io.md` ed `board-thunder/schematic/a8_mappa_pin.md` (senza expander). Conservata come riferimento: i nomi di rete e l'analisi del bus I²C (§2.4) restano utili.
 
 Requisiti: REQ-IF-012 (Ethernet, strategia pin), REQ-SW-001, REQ-SW-002, OPEN-16. Stato di tutto ciò che segue: **Proposto / Assumed**. Nessun componente scelto (famiglia di expander da decidere).
 
