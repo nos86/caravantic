@@ -1,6 +1,6 @@
 # Caravantic — scheda idraulica: requisiti
 
-Status: **rev. 1 realizzata** (2026-12-10) · Derivato da [`../docs/frd.md`](../docs/frd.md) con la divisione in due PCB del 2026-10-26. Contesto, requisiti comuni, riuso da `old/` e storico delle revisioni restano nel FRD comune. Scheda sorella: [`../elettrica/frd.md`](../elettrica/frd.md).
+Status: **rev. 1 realizzata** (2026-12-10) · Derivato da [`../docs/frd.md`](../docs/frd.md) con la divisione in due PCB del 2026-10-26. Contesto, requisiti comuni, riuso da `old/` e storico delle revisioni restano nel FRD comune. Scheda sorella: [`../board-thunder/frd.md`](../board-thunder/frd.md).
 
 ## Come leggere questo documento
 
@@ -122,7 +122,7 @@ Il punto debole sono i **contatti di K3**: il datasheet TE dà il rating DC indu
 - 1000 cicli avanti/indietro;
 - pull-in di K3 a −10 °C con la `Vmot` minima (operate max 8,4 V).
 
-**REQ-EL-005** (Must, Confirmed/Open) — **4 uscite a relè generiche, contatto N.O.** (Confirmed, utente 2026-10-14). Portata dei contatti e carichi per canale sono da definire (OPEN-13); se ≤ 2 A, si riusa lo stadio relè della rev. 1 (IM06 + BSS138) replicato quattro volte. Il 2026-10-26 l'utente ha spostato queste uscite sulla **scheda elettrica**; l'assegnazione formale del REQ (e di OPEN-13) all'`elettrica/frd.md` resta da fare. Sull'idraulica restano due relè dedicati: la telecamera (EL-012) e l'uscita "Enable Switch" (EL-016).
+**REQ-EL-005** (Must, Confirmed/Open) — **4 uscite a relè generiche, contatto N.O.** (Confirmed, utente 2026-10-14). Portata dei contatti e carichi per canale sono da definire (OPEN-13); se ≤ 2 A, si riusa lo stadio relè della rev. 1 (IM06 + BSS138) replicato quattro volte. Il 2026-10-26 l'utente ha spostato queste uscite sulla **scheda elettrica**; l'assegnazione formale del REQ (e di OPEN-13) all'`board-thunder/frd.md` resta da fare. Sull'idraulica restano due relè dedicati: la telecamera (EL-012) e l'uscita "Enable Switch" (EL-016).
 
 **REQ-EL-010** (Must, Assumed) — Pilotaggio on/off della **pompa dell'acqua 12 V DC** (utente, 2026-10-26). Tipo, corrente e comando non sono misurati (NEW-1).
 
@@ -240,7 +240,7 @@ Calcoli: `a10` §2.
 - [B] corrente commutata ≤ 1 A con il carico reale;
 - [B] pull-in con `+5V` ≈ 4,7 V.
 
-**Ingresso IN-AUX2** (REQ-EL-009 e REQ-EL-008, definiti in [`../elettrica/frd.md`](../elettrica/frd.md)): previsto sull'idraulica come copia di IN-AUX1, **non realizzato nella rev. 1**. Il segnale è diventato l'uscita "Enable Switch" (EL-016).
+**Ingresso IN-AUX2** (REQ-EL-009 e REQ-EL-008, definiti in [`../board-thunder/frd.md`](../board-thunder/frd.md)): previsto sull'idraulica come copia di IN-AUX1, **non realizzato nella rev. 1**. Il segnale è diventato l'uscita "Enable Switch" (EL-016).
 
 ### 1.2 Interfaccia / protocollo
 

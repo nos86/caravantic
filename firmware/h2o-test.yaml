@@ -1,5 +1,5 @@
 # Caravantic - scheda idraulica (H2O) - configurazione di TEST da banco.
-# Pin e logica: idraulica/spec_congelata.md (par. 3-12). Non e' il firmware definitivo.
+# Pin e logica: board-h2o/spec_congelata.md (par. 3-12). Non e' il firmware definitivo.
 # Rete di test: Wi-Fi + API + web_server (Zigbee non incluso).
 
 substitutions:

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# PostToolUse: dopo una modifica a docs/, idraulica/ o elettrica/ (*.md) verifica la coerenza dei FRD (comune + due schede, trattati come un insieme).
+# PostToolUse: dopo una modifica a docs/, board-h2o/ o board-thunder/ (*.md) verifica la coerenza dei FRD (comune + due schede, trattati come un insieme).
 input=$(cat)
 f=$(printf '%s' "$input" | grep -o '"file_path"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/^[^:]*:[[:space:]]*"//; s/"$//')
-printf '%s' "$f" | grep -Eq '(docs|idraulica|elettrica)[\/]+[^\/]*\.md$' || exit 0
+printf '%s' "$f" | grep -Eq '(docs|board-h2o|board-thunder)[\/]+[^\/]*\.md$' || exit 0
 root="${CLAUDE_PROJECT_DIR:-.}"
 frds=""
-for x in docs/frd.md idraulica/frd.md elettrica/frd.md; do [ -f "$root/$x" ] && frds="$frds $root/$x"; done
+for x in docs/frd.md board-h2o/frd.md board-thunder/frd.md; do [ -f "$root/$x" ] && frds="$frds $root/$x"; done
 [ -n "$frds" ] || exit 0
 frd=$(mktemp); cat $frds > "$frd"; trap 'rm -f "$frd"' EXIT
 err=""

@@ -83,7 +83,7 @@ Per BAV199: pin 3 al nodo d'ingresso, pin 1 a GND, pin 2 a +3V3. Pinout VSSOP-10
 
 ## Esiti della simulazione (ngspice, 2026-10-18, variante adottata `A5_VARIANT=10k150`)
 
-Script `elettrica/sim/a5_shunt/sim_a5.py`, risultati in `out_10k150/results.json` e tre PNG. **Modelli generici, non dei costruttori**: diodo tipo 1N4148 per BAV199 e per i diodi ESD interni dell'ADS1115; l'ADC è solo un carico (710 kΩ differenziale, 100 MΩ di modo comune); perdite dei clamp iniettate come 0–5 nA; nessun rumore dell'ADC, nessuna temperatura, rail 3,3 V ideale. Offset e guadagno propri dell'ADS1115 **non** sono nel modello.
+Script `board-thunder/sim/a5_shunt/sim_a5.py`, risultati in `out_10k150/results.json` e tre PNG. **Modelli generici, non dei costruttori**: diodo tipo 1N4148 per BAV199 e per i diodi ESD interni dell'ADS1115; l'ADC è solo un carico (710 kΩ differenziale, 100 MΩ di modo comune); perdite dei clamp iniettate come 0–5 nA; nessun rumore dell'ADC, nessuna temperatura, rail 3,3 V ideale. Offset e guadagno propri dell'ADS1115 **non** sono nel modello.
 
 | Prova | Esito |
 |---|---|

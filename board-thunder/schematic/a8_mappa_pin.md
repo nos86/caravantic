@@ -4,7 +4,7 @@ Requisiti: REQ-SW-001, REQ-SW-002, REQ-EL-006, REQ-EL-009 (IN-AUX1), REQ-IF-005,
 
 ## 1. Nessun expander I²C
 
-Come per l'idraulica (vedi `idraulica/schematic/a8_mappa_pin.md` §1): 14 segnali più 2 riservati al relè globale (16) stanno su 15 pin puliti più GP4 (solo ingresso). Gli MCP23017 non servono. Le linee bidirezionali `SIG_INVERTER_GREEN/RED` (open-drain per specchiare i LED, ingresso per rilasciare) si fanno **direttamente sul GPIO** (modo open-drain + lettura), senza il problema del glitch di IODIR dell'expander. Da provare al banco.
+Come per l'idraulica (vedi `board-h2o/schematic/a8_mappa_pin.md` §1): 14 segnali più 2 riservati al relè globale (16) stanno su 15 pin puliti più GP4 (solo ingresso). Gli MCP23017 non servono. Le linee bidirezionali `SIG_INVERTER_GREEN/RED` (open-drain per specchiare i LED, ingresso per rilasciare) si fanno **direttamente sul GPIO** (modo open-drain + lettura), senza il problema del glitch di IODIR dell'expander. Da provare al banco.
 
 ## 2. Segnali
 

@@ -1,6 +1,6 @@
-# Registro componenti — comuni (schede: [idraulica](../idraulica/components.md), [elettrica](../elettrica/components.md))
+# Registro componenti — comuni (schede: [idraulica](../board-h2o/components.md), [elettrica](../board-thunder/components.md))
 
-> Le sezioni A1 (ingressi opto) e AUX sono ora in [`elettrica/components.md`](../elettrica/components.md). Le sezioni di verifica qui sotto (2026-10-15) mescolano pistone e ingressi A1 e restano nel comune.
+> Le sezioni A1 (ingressi opto) e AUX sono ora in [`board-thunder/components.md`](../board-thunder/components.md). Le sezioni di verifica qui sotto (2026-10-15) mescolano pistone e ingressi A1 e restano nel comune.
 
 ## Verifica estesa dello schematico (2026-10-15)
 
@@ -49,7 +49,7 @@ Sei `datasheet-verifier` sui componenti dello stadio pistone e dell'ingresso A1.
 **Base:** netlist e valori dell'ultima lettura live (R7 5 mΩ, C2/C3 corretti, D8 corretto), più l'ispezione del backup `caravantic_2026-10-15-00-35.epro2` (precedente alle ultime correzioni). **EasyEDA non era connesso**: non è stato possibile rileggere lo schematico live. Dati dei componenti da datasheet già letti o da fonti deboli dichiarate sopra. Condizioni: V_linea 10–14,4 V (nominale 12 V), −10…+60 °C, soglia di lavoro 7,0 A (Confirmed), stallo 10 A solo come guasto (Assumed).
 
 ### Stadio pistone — verifica nominale
-> **Designatori superati (netlist 2026-10-28):** K1→K3, Q1→Q4, Q2→Q5, U3→U7, U4→U6, R7→R36, D5→D8, D8→D9, D6→D10, D7→D11, P1/P2→P5/P4 ecc. Tabella di corrispondenza e rilettura in [`idraulica/components.md`](../idraulica/components.md), sezione "A2 pistone — rilettura della netlist". I valori sotto restano validi.
+> **Designatori superati (netlist 2026-10-28):** K1→K3, Q1→Q4, Q2→Q5, U3→U7, U4→U6, R7→R36, D5→D8, D8→D9, D6→D10, D7→D11, P1/P2→P5/P4 ecc. Tabella di corrispondenza e rilettura in [`board-h2o/components.md`](../board-h2o/components.md), sezione "A2 pistone — rilettura della netlist". I valori sotto restano validi.
 
 | Blocco | Calcolo nominale | Limite | Utilizzo | Esito |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ Sei `datasheet-verifier` sui componenti dello stadio pistone e dell'ingresso A1.
 | Fusibile esterno | stallo 10 A ≤200 ms, regime 7 A, contatti K1 8 A | – | – | **Open:** valore non definito. Un fusibile da 10 A non protegge i contatti K1 (8 A) da uno stallo prolungato; indicazione: 7,5–8 A ritardato (da confermare con inrush misurato) |
 
 ### Ingressi A1 (R1–R4, D1–D4, U1–U2) — verifica nominale
-- IN_CAB a 15 V: I_LED = (15 − 3,3 V_Z − 1,2 V_F)/8,2 kΩ ≈ 1,3 mA; a 12 V ≈ 0,9 mA. P(R1) 14 mW (11 %), P(D2) 4 mW. Coerente con la simulazione (`elettrica/sim/a1_ingressi/`) e con l'assorbimento di circa 1 mA accettato.
+- IN_CAB a 15 V: I_LED = (15 − 3,3 V_Z − 1,2 V_F)/8,2 kΩ ≈ 1,3 mA; a 12 V ≈ 0,9 mA. P(R1) 14 mW (11 %), P(D2) 4 mW. Coerente con la simulazione (`board-thunder/sim/a1_ingressi/`) e con l'assorbimento di circa 1 mA accettato.
 - Uscita: R2 12 kΩ a 3,3 V → 0,275 mA; CTR saturo GB ≥30 % a I_F = 1 mA → 0,3 mA a 15 V (margine ~9 %), a 12 V (0,9 mA) 0,27 mA: opto al limite della saturazione ma V_OL resta sotto la soglia bassa ESP32 (0,8 V): OK sul nominale, margine ridotto.
 - Sollecitazioni di impulso: vedi riga 39 (load dump 1,13 W, ISO 1 2,7 W) — rischio accettato REQ-EL-008, nessun dato d'impulso del costruttore.
 
@@ -104,7 +104,7 @@ MPN riletti: **R7 = `LR2512-22R005F4`** (corretto); K1 `RTE24012`; Q2 `IPD50N06S
 
 Non verificabile da schematico: pin-out fisico di K1 (12 = NC, 14 = NO) e quote dei pad dei footprint.
 
-## U_EX1, U_EX2 (expander I/O, A8) — **NON USATO sull'idraulica (2026-10-28): per i 3 ingressi lenti l'utente ha scelto il TI PCA9536DGKR (C2649389), vedi `idraulica/components.md`, U_EX1. Sull'elettrica expander non ancora deciso (questa voce resta valida come MCP23017 di riserva, 16 bit).** (Prima: non più necessario, proposta 2026-10-26.) — Microchip MCP23017 (SSOP-28 `-E/SS` o SOIC-28 `-E/SO`)
+## U_EX1, U_EX2 (expander I/O, A8) — **NON USATO sull'idraulica (2026-10-28): per i 3 ingressi lenti l'utente ha scelto il TI PCA9536DGKR (C2649389), vedi `board-h2o/components.md`, U_EX1. Sull'elettrica expander non ancora deciso (questa voce resta valida come MCP23017 di riserva, 16 bit).** (Prima: non più necessario, proposta 2026-10-26.) — Microchip MCP23017 (SSOP-28 `-E/SS` o SOIC-28 `-E/SO`)
 - Requisiti: REQ-IF-012 (Assumed: RESET con pull-down passivo e rilascio da firmware, uscite sicure al reset), REQ-SW-002 (stato sicuro), REQ-EL-006 (ingressi ≤ 100 ms, polling). 21 linee → 2 esemplari da 16 bit (32 linee, 11 di scorta). Stato: **Congelato** (2026-10-23, conferma utente; package scelto: **SOIC-28 `MCP23017-E/SO`, LCSC C47023**). Famiglia scelta da me (non da un confronto a tappeto): le alternative comuni PCA9535/TCA9535/TCA9555 non hanno il pin RESET; riserva: NXP PCAL6416A (non verificata).
 - Verifica `datasheet-verifier` del 2026-10-23 su **DS20001952C (luglio 2016)**, letto tramite una conversione automatica del PDF (r.jina.ai), non dal PDF diretto: **da ricontrollare a vista prima di congelare**; **mono-fonte** (seconde fonti solo forum).
 - Parametri decisivi (DS20001952C, Tab. 1-1, 1-2, 1-3, Tab. 2-1, sez. 3.0):

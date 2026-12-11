@@ -1,6 +1,6 @@
 # Caravantic — scheda elettrica: requisiti
 
-Status: **Draft** · Derivato da [`../docs/frd.md`](../docs/frd.md) (divisione in due PCB, 2026-10-26). Contesto, requisiti comuni, riuso dalla rev. 1 e storico revisioni restano nel FRD comune. Scheda sorella: [`../idraulica/frd.md`](../idraulica/frd.md).
+Status: **Draft** · Derivato da [`../docs/frd.md`](../docs/frd.md) (divisione in due PCB, 2026-10-26). Contesto, requisiti comuni, riuso dalla rev. 1 e storico revisioni restano nel FRD comune. Scheda sorella: [`../board-h2o/frd.md`](../board-h2o/frd.md).
 
 **Perimetro (Confirmed, utente 2026-10-26):** shunt, inverter, relè globale. Il **relè globale** non era nel FRD precedente: requisiti da scrivere (vedi §3, NEW-2). L'assegnazione dei singoli REQ a questa scheda è **Assumed** (da rivedere insieme).
 
@@ -72,7 +72,7 @@ Funzioni: (a) lettura stato LED verde (POWER) e rosso (FAULT); (b) comando on/of
 **REQ-IF-008** (Must, Confirmed) — Modbus RTU su RS485 verso meter SDM120 (board = master).
 
 **REQ-IF-010** (Must, Confirmed) — Il bus RS485 della board è **multi-drop ed estendibile** a slave futuri (es. slave diagnosi motore). Connettore con +12 V, GND, A, B per alimentare gli slave. Terminazione inseribile. Corrente massima erogabile agli slave da definire (OPEN-11).
-*Scheda (Assumed, 2026-10-26):* RS485 sulla scheda elettrica (SDM120, IF-008). Con un MCU per scheda e nessun link diretto, il bus **non è più condiviso** col comando cabina (vedi OPEN-07 in `idraulica/frd.md`).
+*Scheda (Assumed, 2026-10-26):* RS485 sulla scheda elettrica (SDM120, IF-008). Con un MCU per scheda e nessun link diretto, il bus **non è più condiviso** col comando cabina (vedi OPEN-07 in `board-h2o/frd.md`).
 
 ## 2. Punti aperti
 
