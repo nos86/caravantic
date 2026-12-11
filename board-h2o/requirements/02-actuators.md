@@ -121,7 +121,7 @@ flowchart LR
   NO1 & NC1["K3 NC1"] --> A["P5.1"]
   NO2["K3 NO2"] & NC2 --> B["P5.2"]
   NC1 & NO2 --> GSW["GND_SW"] --> Q5["Q5 NCE6050KA"] --> SH["R36 5 mΩ"] --> GND["GND"]
-  GSW -. "D9 SS56 freewheel" .-> VMOT
+  GSW -.->|D9 SS56 freewheel| VMOT
 ```
 
 | K3 coil | P5.1 | P5.2 | Motion |
