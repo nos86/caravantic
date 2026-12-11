@@ -8,7 +8,7 @@ Scheda singola per camper Fiat Ducato X244 (2005, 2.3 JTD), Marlin 65G. ESPHome 
 - `docs/frd.md` — specifica funzionale **comune** (contesto, requisiti trasversali non ancora assegnati, punti aperti comuni, riuso, storico). **Riferimento normativo** insieme ai due `frd.md` di scheda: ogni scelta hardware deve tracciare a un `REQ-*`.
 - `docs/components.md` — registro componenti **comuni** (creato dalla skill `component-selection`; i componenti di scheda vanno nel `components.md` della scheda).
 - `hardware/` — parti comuni dello schematico (a1 ingressi, a7 IMU, a8 mappa pin), datasheet e progetto EasyEDA rev. 2 (accessibile via MCP `easyeda-pro`).
-- `firmware/` — firmware ESPHome rev. 2.
+- `board-h2o/firmware/` — firmware ESPHome di prova della scheda h2o; `board-h2o/manufacturing/` — file di produzione (PDF schematico, BOM, pick&place, iBOM).
 
 ## Regole di lavoro
 

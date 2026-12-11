@@ -27,7 +27,7 @@ Sistema di bordo (due PCB: idraulica ed elettrica) per il camper (Fiat Ducato X2
 | `board-thunder/` | PCB elettrico (shunt, inverter, relè globale): requisiti, componenti, fogli, simulazioni |
 | `docs/` | Specifica funzionale e registro componenti **comuni** |
 | `hardware/` | Parti comuni (ingressi, IMU, mappa pin), datasheet, progetto EasyEDA |
-| `firmware/` | Firmware rev. 2 |
+| `board-h2o/firmware/` | Firmware ESPHome di prova (h2o) |
 
 ## Stato
 
