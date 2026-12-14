@@ -22,8 +22,8 @@ flowchart LR
 
 | Path | Content |
 |---|---|
-| [`board-h2o/`](board-h2o/README.md) | Requirements, components, manufacturing files, firmware, simulations |
-| [`board-thunder/`](board-thunder/) | Requirements (`frd.md`), components, circuit studies, simulations |
-| [`docs/`](docs/) | Common requirements (`frd.md`), common components, revision history |
+| [`board-h2o/`](board-h2o/README.md) | [Requirements](board-h2o/requirements/README.md), [components](board-h2o/components.md), [manufacturing](board-h2o/manufacturing/), [firmware](board-h2o/firmware/), [simulations](board-h2o/sim/) |
+| [`board-thunder/`](board-thunder/frd.md) | [Requirements](board-thunder/frd.md), [components](board-thunder/components.md), circuit studies, [simulations](board-thunder/sim/) |
+| [`docs/`](docs/) | [Common requirements](docs/frd.md), [common components](docs/components.md), revision history |
 | [`hardware/`](hardware/) | EasyEDA project, ESP32-C6-Zero module notes, datasheets |
 | [`.claude/`](.claude/) | Project hooks, skills and agents for Claude Code |
