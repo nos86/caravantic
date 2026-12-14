@@ -2,7 +2,7 @@
 
 Requisiti: H2O-TNK-001…006 (`board-h2o/requirements/03-tank-sensing.md`, ex REQ-IF-003). Simulatore: ngspice (stesso setup di A1). Eseguire da questa cartella: `python sim_a4.py S 68`, `python sim_a4.py M <Re1> <Re2> <Rref>`, `python explore_m.py`, `python final_m.py`, `python faults_m.py`.
 
-**Limite dei modelli (leggere prima).** `models.lib` contiene un 1N4148WS generico (tarato per la sim A1) e un PNP **2N3906 con parametri SPICE generici, da memoria, non letti da un modello del costruttore**. I valori assoluti di corrente sono quindi indicativi; hanno valore i **confronti fra topologie** e gli ordini di grandezza. VOL del GPIO = 0,2 V: il datasheet ESP32-S3 v2.2 dà V_OL max 0,1·VDD (≈ 0,33 V) e I_OL 28 mA a 0,495 V (pad più forte): l'ipotesi è prudente. Il modello SPICE della coppia **non è** quello del costruttore (DMMT3906W): vedi `a4_serbatoio_chiare.md`.
+**Limite dei modelli (leggere prima).** `models.lib` contiene un 1N4148WS generico (tarato per la sim A1) e un PNP **2N3906 con parametri SPICE generici, da memoria, non letti da un modello del costruttore**. I valori assoluti di corrente sono quindi indicativi; hanno valore i **confronti fra topologie** e gli ordini di grandezza. VOL del GPIO = 0,2 V: nel datasheet ESP32-C6 il limite basso è proporzionale a VDD, quindi l'ipotesi resta prudente per logica a 3,3 V. Il modello SPICE della coppia **non è** quello del costruttore (DMMT3906W): vedi `a4_serbatoio_chiare.md`.
 
 ## Risultati (Rs 0…190 Ω, VCC 3,2/3,3/3,4 V, −10/25/60 °C, taratura a 25 °C e 3,3 V)
 

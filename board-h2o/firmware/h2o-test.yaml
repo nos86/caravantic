@@ -107,12 +107,12 @@ switch:
   - platform: gpio
     id: k1_enable
     name: "K1 Enable Switch (CN1, max 1 A)"
-    pin: {pca9554: io_exp,number: 2, mode: {output: true}}
+    pin: {pca9554: io_exp,number: 0, mode: {output: true}}
     restore_mode: ALWAYS_OFF
   - platform: gpio
     id: k2_camera
     name: "K2 Telecamera (CN3)"
-    pin: {pca9554: io_exp,number: 3, mode: {output: true}}
+    pin: {pca9554: io_exp,number: 1, mode: {output: true}}
     restore_mode: ALWAYS_OFF
 
   - platform: template
@@ -129,13 +129,16 @@ binary_sensor:
   - platform: gpio
     id: ena_sw
     name: "Switch di enabling"
-    pin: {pca9554: io_exp,number: 0, mode: {input: true}, inverted: true}
+    pin:
+      number: GPIO15
+      mode: {input: true}
+      inverted: true
     on_release:
       - script.execute: pump_stop
   - platform: gpio
     id: act_rail
     name: "Rail attuatori presente"
-    pin: {pca9554: io_exp,number: 1, mode: {input: true}, inverted: true}
+    pin: {pca9554: io_exp,number: 2, mode: {input: true}, inverted: true}
     on_release:
       - script.execute: motor_stop
       - script.execute: valve_stop
