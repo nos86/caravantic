@@ -1,11 +1,11 @@
 # Caravantic Board rev. 2 — Functional Requirements (comune)
 
 Status: **Draft**
-Last updated: 2026-10-26
+Last updated: 2026-12-14
 
 ## 1. Contesto e scopo
 
-Sistema di bordo su **due schede** (vedi §1.1) installato nel camper (Ducato X244 2005, 2.3 JTD), alimentata dalla batteria servizi LFP 12 V, integrata in Home Assistant via Wi-Fi (ESPHome su Waveshare ESP32-S3-Tiny). Raccoglie: assetto e posizione, stato serbatoio acque chiare e attuazione degli scarichi, misure energetiche (2 shunt, meter AC SDM120), stato cellula/cabina, stato/comando inverter. È master di un bus RS485 su cui possono aggiungersi slave futuri.
+Sistema di bordo su **due schede** (vedi §1.1) installato nel camper (Ducato X244 2005, 2.3 JTD), alimentata dalla batteria servizi LFP 12 V, integrata in Home Assistant via Zigbee (ESPHome su Waveshare ESP32-C6-Zero, un modulo per scheda; Wi-Fi per OTA, REQ-SW-001). Raccoglie: assetto e posizione, stato serbatoio acque chiare e attuazione degli scarichi, misure energetiche (2 shunt, meter AC SDM120), stato cellula/cabina, stato/comando inverter. È master di un bus RS485 su cui possono aggiungersi slave futuri.
 
 **A monte:** batteria servizi 12 V, linea +12 V cabina, sensori serbatoio, shunt, inverter Renogy R-INVT-PUH1-201235-IT e suo comando remoto, SDM120.
 **A valle:** Home Assistant; comando remoto in cabina.
@@ -21,7 +21,7 @@ Il progetto è diviso in **due schede** (Confirmed). Specifiche e dettagli di im
 | Idraulica | [`board-h2o/`](../board-h2o/) | acque chiare, acque grigie, pompa, motori | requisiti rinumerati `H2O-*` in [`board-h2o/requirements/`](../board-h2o/requirements/README.md) (ex EL-003, EL-004, EL-010…016, IF-001…004, IF-009, IF-011, IF-013; corrispondenza nell'indice). EL-005 → elettrica |
 | Elettrica | [`board-thunder/`](../board-thunder/frd.md) | shunt, inverter, relè globale | IF-005, IF-007, IF-008, IF-010, EL-006, EL-008, EL-009 |
 
-**Assegnati il 2026-10-26 (Confirmed):** IF-001 (IMU/magnetometro) e IF-002 (GPS) → idraulica; IF-010 (RS485, Assumed) → elettrica. **Replicati su entrambe:** EL-001, EL-002. **Non ancora assegnati:** EL-007 e ENV-001 (valgono per entrambe). Ingressi: EL-006/008/009 → elettrica (IN-AUX2 sull'idraulica, **non realizzato** nella rev. 1: il segnale è diventato l'uscita EL-016). Rimosso: IF-012. Cambiato: SW-001 (ESP32-C6-Zero, Zigbee). Mappa pin (a8) e ingressi (a1) in `hardware/schematic/` **da rifare** (OPEN-17).
+**Assegnati il 2026-10-26 (Confirmed):** IF-001 (IMU/magnetometro) e IF-002 (GPS) → idraulica; IF-010 (RS485, Assumed) → elettrica. **Replicati su entrambe:** EL-001, EL-002. **Non ancora assegnati:** EL-007 e ENV-001 (valgono per entrambe). Ingressi: EL-006/008/009 → elettrica (IN-AUX2 sull'idraulica, **non realizzato** nella rev. 1: il segnale è diventato l'uscita EL-016). Rimosso: IF-012. Cambiato: SW-001 (ESP32-C6-Zero, Zigbee). Mappe pin di scheda: idraulica in [`board-h2o/requirements/05-controller-comms-aux-io.md`](../board-h2o/requirements/05-controller-comms-aux-io.md) (rev. 1 realizzata), elettrica in `board-thunder/schematic/a8_mappa_pin.md` e `a1_ingressi.md`; `hardware/schematic/a8_mappa_pin.md` è superata (OPEN-17).
 
 ## 2. Requisiti
 
@@ -35,16 +35,11 @@ Stato: Confirmed = dichiarato dall'utente · Assumed = ipotesi da confermare · 
 **REQ-EL-002** (Must, Assumed) — **Replicato su ciascuna scheda** (fusibile e connettore propri; masse unite in un solo punto a stella, come IF-005; Confirmed 2026-10-26). Catena di ingresso con rating ≥ 40 V e clamp TVS con V_C < rating del regolatore, impedenza serie conteggiata.
 *Rationale:* bus condiviso con inverter 2000 W e caricabatterie. Riuso diretto della catena d'ingresso della rev. 1 (storia git).
 
-
-
-
 **REQ-EL-007** (Should, Open) — Consumo a riposo: da definire. La board resta alimentata a camper fermo? (OPEN-08)
 
 ### 2.2 Interfaccia / protocollo
 
 **REQ-IF-006** (Won't, Confirmed) — Interfaccia diagnostica motore **non sulla board**: delegata a uno slave futuro sul bus RS485 (REQ-IF-010). Nota per lo slave: sul 2.3 JTD 2005 la diagnosi risulta K-line KWP2000, non CAN ([Klavkarr](https://www.klavkarr.com/compatible/fiat-ducatoii-243/244/245/247-17000121), fonte commerciale; [fiatforum](https://www.fiatforum.com/threads/problems-with-obd2-data-on-x244.511426), forum).
-
-
 
 **REQ-IF-012** (Won't, Confirmed) — Ethernet verso lo switch di bordo: **rimosso il 2026-10-26** (decisione utente). Con ESP32-C6 (Zigbee primario, Wi-Fi per OTA/fallback, REQ-SW-001) il collegamento cablato non serve; si eliminano controller SPI, magnetica e connettore RJ45. Il testo precedente è nel commit `9b410f6`.
 
@@ -56,7 +51,7 @@ Stato: Confirmed = dichiarato dall'utente · Assumed = ipotesi da confermare · 
 
 **REQ-SW-001** (Must, Confirmed) — Integrazione con Home Assistant via ESPHome, **un MCU per scheda** (idraulica ed elettrica), modulo **Waveshare ESP32-C6-Zero** (ESP32-C6FH4 (4 MB: schema e wiki Waveshare; la pagina prodotto dice FH8/8 MB, in contrasto con lo schema), 22 GPIO, LDO onboard ME6217C33M5G 800 mA; Confirmed, utente 2026-10-26; sostituisce l'ESP32-S3-Tiny). **Zigbee primario** (end device), **Wi-Fi per aggiornamento firmware** e come ripiego se Zigbee non copre un'entità (Confirmed, utente 2026-10-26). Le due schede **non hanno un link diretto**: il coordinamento avviene in Home Assistant.
 *Verifica documentazione ESPHome (2026-10-26, [esphome.io/components/zigbee](https://esphome.io/components/zigbee/), fonte primaria; scheda: [pagina Waveshare](https://www.waveshare.com/esp32-c6-zero.htm), pinout solo in immagine, non letto):* su ESP32 con 802.15.4 (C6, H2) sono esposti **binary_sensor, sensor, switch (cluster on_off) e number**; non luce, cover o output. Wi-Fi station + Zigbee **end device** funziona, con **router** è instabile; AP + Zigbee non supportato; solo profilo Home Automation; serve coordinatore ZHA o Zigbee2MQTT; ogni modifica di configurazione può richiedere di rimuovere e riaggiungere il dispositivo; la pagina avverte che l'H2 appare più affidabile del C6 e che alcune schede C6 funzionano solo vicino al coordinatore. L'OTA via Zigbee non è documentata: l'OTA resta su Wi-Fi.
-*Rischi (Assumed):* (a) portata Zigbee in un abitacolo metallico: prova al banco con il coordinatore reale; (b) il Wi-Fi resta acceso per l'OTA, quindi nessun uso come router Zigbee; (c) comandi critici (valvola, pistone) via switch Zigbee: latenza e perdita di pacchetto, stato sicuro di REQ-SW-002 invariato; (d) 22 GPIO nominali; letti sul datasheet Espressif v1.5 (2026-10-26): strapping GP4/5/15 senza effetto con le eFuse di fabbrica, **GP6 e GP16…GP23 hanno un weak pull-up (≈ 45 kΩ) al reset/boot**, quindi solo 9 pin (GP0–5, 7, 14, 15) sono sicuri per le uscite (REQ-SW-002); mappe pin per scheda in `board-h2o/` ed `board-thunder/` (`a8_mappa_pin.md`); (e) due UART (UART0/UART1) più LP UART e ADC a 7 canali dal datasheet: una UART per scheda; (f) il driver IMU ESPHome nativo (IF-001) non cambia.
+*Rischi (Assumed):* (a) portata Zigbee in un abitacolo metallico: prova al banco con il coordinatore reale; (b) il Wi-Fi resta acceso per l'OTA, quindi nessun uso come router Zigbee; (c) comandi critici (valvola, pistone) via switch Zigbee: latenza e perdita di pacchetto, stato sicuro di REQ-SW-002 invariato; (d) 22 GPIO nominali; letti sul datasheet Espressif v1.5 (2026-10-26): strapping GP4/5/15 senza effetto con le eFuse di fabbrica, **GP6 e GP16…GP23 hanno un weak pull-up (≈ 45 kΩ) al reset/boot**, quindi solo 9 pin (GP0–5, 7, 14, 15) sono sicuri per le uscite (REQ-SW-002); mappe pin per scheda in `board-h2o/requirements/05-controller-comms-aux-io.md` e `board-thunder/schematic/a8_mappa_pin.md`; (e) due UART (UART0/UART1) più LP UART e ADC a 7 canali dal datasheet: una UART per scheda; (f) il driver IMU ESPHome nativo (IF-001) non cambia.
 *Acceptance:* [B] entità visibili in HA via Zigbee dopo l'accoppiamento; [B] comando di uno switch Zigbee eseguito entro 1 s (soglia Assumed); [B] OTA via Wi-Fi riuscito con il nodo accoppiato; [B] il nodo resta accoppiato dopo il riavvio del coordinatore.
 
 **REQ-SW-002** (Must, Assumed) — Stato sicuro: al reset/brown-out valvola e pistone fermi, relè diseccitato, per sole reti passive (pull-down). Riuso del principio rev. 1.
@@ -68,12 +63,11 @@ Stato: Confirmed = dichiarato dall'utente · Assumed = ipotesi da confermare · 
 | ~~OPEN-01~~ | Chiuso 2026-10-05: diagnosi motore delegata a slave RS485 | IF-006 |
 | ~~OPEN-03~~ | Chiuso: sender resistivo 0–190 Ω | IF-003 |
 | OPEN-08 | Board sempre alimentata o con wake da 12 V cabina? Budget a riposo | EL-007 |
-| ~~OPEN-09~~ | Chiuso: ESP32-S3-Tiny | SW-001 |
+| ~~OPEN-09~~ | Chiuso: ESP32-S3-Tiny, poi sostituito da ESP32-C6-Zero (SW-001, 2026-10-26) | SW-001 |
 | ~~OPEN-10~~ | Chiuso 2026-10-22: assetto ≤ 1°, heading ≤ 5° | IF-001 |
 | OPEN-11 | Corrente da erogare agli slave RS485 su +12 V | IF-010 |
 | ~~OPEN-16~~ | Chiuso 2026-10-26: Ethernet rimosso (IF-012 Won't). Mappa pin ed expander da rifare per scheda su ESP32-C6-Zero (vedi OPEN-17) | IF-012 |
-
-| OPEN-17 | **[Ridotto 2026-10-26]** Decisi: un ESP32-C6-Zero per scheda, Zigbee primario/Wi-Fi OTA, nessun link diretto, alimentazioni indipendenti, IMU+GPS sull'idraulica, RS485 e IN-CAB/IN-CEL/IN-AUX1 sull'elettrica, IN-AUX2 sull'idraulica. Restano: EL-007 (consumo a riposo, per scheda); massa e cavo di alimentazione fra le schede; mappa pin per scheda **proposta il 2026-10-26** in `board-h2o/requirements/05-controller-comms-aux-io.md` ed `board-thunder/schematic/a8_mappa_pin.md` (senza expander I²C, da confermare; strapping GP4/5/15 **chiusi sul datasheet v1.5 il 2026-10-26**: liberi come I/O; nuova regola: uscite di sicurezza solo sui 9 pin senza pull al reset, vedi `hardware/schematic/a8_esp32_c6_zero_pinout.md` §4; restano variante Zero vs Zero-B, FH4 vs FH8, schema Waveshare non letto, eFuse di fabbrica) | EL-007 |
+| OPEN-17 | **[Ridotto 2026-10-26]** Decisi: un ESP32-C6-Zero per scheda, Zigbee primario/Wi-Fi OTA, nessun link diretto, alimentazioni indipendenti, IMU+GPS sull'idraulica, RS485 e IN-CAB/IN-CEL/IN-AUX1 sull'elettrica, IN-AUX2 sull'idraulica (non realizzato nella rev. 1, vedi §1.1). Restano: EL-007 (consumo a riposo, per scheda); massa e cavo di alimentazione fra le schede; mappa pin dell'idraulica **realizzata nella rev. 1** (con expander PCA9536) in `board-h2o/requirements/05-controller-comms-aux-io.md`; mappa dell'elettrica **proposta il 2026-10-26** in `board-thunder/schematic/a8_mappa_pin.md` (senza expander I²C, da confermare; strapping GP4/5/15 **chiusi sul datasheet v1.5 il 2026-10-26**: liberi come I/O; nuova regola: uscite di sicurezza solo sui 9 pin senza pull al reset, vedi `hardware/schematic/a8_esp32_c6_zero_pinout.md` §4; restano variante Zero vs Zero-B, FH4 vs FH8, schema Waveshare non letto, eFuse di fabbrica) | EL-007 |
 
 _I punti aperti specifici di scheda sono nei next step di `board-h2o/requirements/` e in `board-thunder/frd.md`._
 
@@ -133,3 +127,4 @@ L'archivio della rev. 1 (`old/`) è stato rimosso il 2026-12-11: resta consultab
 | 2026-12-10 | Documentazione della scheda idraulica riscritta in forma discorsiva (`board-h2o/frd.md` e fogli `board-h2o/schematic/a2…a10`); la specifica congelata del 2026-11-18 è fusa in quei file (ID `S-*` conservati) | Chiusura rev. 1 |
 | 2026-12-11 | Rimossi `old/` (archivio rev. 1, resta nella storia git) e `sim/` di root (runner generico non usato) | Pulizia repo, decisione utente |
 | 2026-12-11 | Scheda h2o: requisiti in inglese, rinumerati `H2O-<AREA>-NNN` in 5 aree (`board-h2o/requirements/`), con dimensionamento e next step; `frd.md` e `schematic/` di scheda eliminati. REQ-EL-005 e OPEN-13 spostati su board-thunder | Decisione utente |
+| 2026-12-14 | Scheda h2o rev. 1: repo allineato per il merge su `dev` (contesto e OPEN-17 aggiornati a ESP32-C6-Zero/Zigbee e mappa pin realizzata, PDF dello schematico rinominato). Punti aperti e issue #5–#13 rinviati alla revisione v2 | Chiusura rev. 1, decisione utente |
