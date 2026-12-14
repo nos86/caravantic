@@ -4,11 +4,11 @@ Sistema di bordo per camper Fiat Ducato X244 (2005, 2.3 JTD), Marlin 65G: due sc
 
 ## Dove sono le cose
 
-- **`board-h2o/`** (acque chiare/grigie, pompa, motori; **rev. 1 realizzata**): `README.md` (panoramica), `requirements/` (indice + 5 aree: requisiti `H2O-<AREA>-NNN`, dimensionamento con i requisiti che lo generano, next step necessari / nice-to-have), `components.md`, `manufacturing/` (PDF schematico, BOM, pick&place, iBOM), `firmware/`, `sim/`.
-- **`board-thunder/`** (shunt, inverter, relè globale; requisiti in bozza, ex `elettrica/`): `frd.md`, `components.md`, `schematic/`, `sim/` (formato italiano precedente).
+- **`board-h2o/`** (acque chiare/grigie, pompa, motori; **rev. 1 realizzata**): `README.md` (panoramica), `requirements/` (indice + 5 aree: requisiti `H2O-<AREA>-NNN`, dimensionamento con i requisiti che lo generano, next step necessari / nice-to-have), `components.md`, `manufacturing/` (PDF schematico, BOM, pick&place, iBOM), `firmware/`, `sim/`, progetto EasyEDA `Caravantic_H2O.eprj2`.
+- **`board-thunder/`** (shunt, inverter, relè globale; requisiti in bozza, ex `elettrica/`): `frd.md`, `components.md`, `schematic/`, `sim/` (formato italiano precedente), progetto EasyEDA `Caravantic Thunder.eprj2`.
 - `docs/frd.md` — specifica funzionale **comune** (contesto, requisiti trasversali non ancora assegnati, punti aperti comuni, riuso, storico). **Riferimento normativo** insieme ai requisiti di scheda: ogni scelta hardware deve tracciare a un requisito (`REQ-*` o `H2O-*`).
 - `docs/components.md` — registro componenti **comuni** (creato dalla skill `component-selection`; i componenti di scheda vanno nel `components.md` della scheda).
-- `hardware/` — note comuni sul modulo ESP32-C6-Zero (a8), datasheet e progetto EasyEDA (accessibile via MCP `easyeda-pro`).
+- `hardware/` — note comuni sul modulo ESP32-C6-Zero (a8), datasheet e backup EasyEDA. Un progetto EasyEDA per scheda, nella cartella della scheda (accessibile via MCP `easyeda-pro`); il vecchio `hardware/caravantic.eprj2` con entrambe le board è stato diviso il 2026-12-14.
 
 ## Regole di lavoro
 
