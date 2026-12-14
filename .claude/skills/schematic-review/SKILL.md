@@ -12,7 +12,7 @@ Ambito: $ARGUMENTS (vuoto = intero schematico)
 ## Preparazione
 
 1. Verifica la connessione al server MCP `easyeda-pro` (strumenti di stato/diagnosi, es. `easyeda_live_status`, `easyeda_doctor`). Se non è raggiungibile, fermati e chiedi all'utente di aprire il progetto in EasyEDA Pro.
-2. Leggi `docs/frd.md` e, se esiste, `docs/components.md`.
+2. Leggi `docs/frd.md`, i requisiti della scheda (`board-h2o/requirements/` o `board-thunder/frd.md`) e i registri componenti (`docs/components.md` e quello della scheda).
 
 ## Raccolta
 

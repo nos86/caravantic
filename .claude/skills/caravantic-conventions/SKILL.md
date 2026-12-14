@@ -8,9 +8,10 @@ user-invocable: false
 
 ## Documentazione
 
-- Requisiti in `docs/frd.md`, formato `**REQ-CAT-NNN** (Priorità, Stato)`. Categorie: EL, IF, TIM, MECH, ENV, SAFE, SW, LIFE, DIAG.
+- Requisiti comuni in `docs/frd.md` e in `board-thunder/frd.md`, formato `**REQ-CAT-NNN** (Priorità, Stato)`. Categorie: EL, IF, TIM, MECH, ENV, SAFE, SW, LIFE, DIAG.
+- Requisiti di `board-h2o/` (inglese, dal 2026-12-11): `board-h2o/requirements/0N-<area>.md`, righe di tabella `| H2O-<AREA>-NNN | requisito (cosa, non come) | Pri | 🟢 Confirmed / 🟡 Assumed / 🔴 Open | Acceptance |`, aree PWR, ACT, TNK, NAV, COM. Ogni file: §1 Requirements, §2 Sizing (rev. 1) con colonna *Driven by*, §3 Next steps divisi in *Necessary* e *Nice-to-have* (`NS-<AREA>-NN`). Testo minimo, tabelle e grafici mermaid.
 - Priorità MoSCoW (Must/Should/Could/Won't). Stato Confirmed/Assumed/Open.
-- Non rinumerare: un requisito rimosso resta come `[RIMOSSO — sostituito da ...]` o `Won't`.
+- Non rinumerare (eccezione: rinumerazione H2O del 2026-12-11, corrispondenza in `board-h2o/requirements/README.md`): un requisito rimosso resta come `[RIMOSSO — sostituito da ...]` o `Won't`.
 - Criteri di accettazione marcati `[B]` (verificabile al banco con strumentazione ordinaria) o `[D]` (dimostrato per selezione e confronto a datasheet). Nessuna certificazione formale.
 - Prescrizioni: *shall* = vincolante, *dovrebbe* = raccomandazione. Valori non decisi: **(da congelare)**.
 - Ogni chiusura di un punto aperto: barrare l'ID nella tabella §3 e aggiungere una riga allo storico revisioni.

@@ -1,36 +1,29 @@
-# Caravantic Board — rev. 2
+# Caravantic
 
-Sistema di bordo (due PCB: idraulica ed elettrica) per il camper (Fiat Ducato X244, 2005, 2.3 JTD — Marlin 65G), integrata in Home Assistant.
+On-board system for a camper (Fiat Ducato X244, 2005, 2.3 JTD — Marlin 65G): two boards, each with an ESP32-C6-Zero running ESPHome, integrated in Home Assistant (Zigbee primary, Wi-Fi for OTA). Both run from the 12 V LFP service battery; no direct link between them.
 
-> Il progetto rev. 1 (IO-board multi-nodo CANopen) è archiviato in [`old/`](old/). Le parti riutilizzabili sono mappate in [`docs/frd.md`](docs/frd.md) §5.
+## Boards
 
-## Funzioni richieste
+| Board | Scope | Status |
+|---|---|---|
+| [**board-h2o**](board-h2o/README.md) | Pump, fresh-water level/temperature/valve, grey-water probe/piston/camera, attitude + heading + GPS, private CAN | 🟢 **rev. 1** manufactured · bench validation pending |
+| [**board-thunder**](board-thunder/frd.md) | Battery shunts (energy), Renogy inverter remote, SDM120 meter on RS485, global relay, cab/cell inputs | 🟡 Design · requirements draft and circuit studies (Italian), no schematic yet |
 
-1. Assetto camper — accelerometro + magnetometro
-2. Posizione GPS
-3. Livello serbatoio acqua chiara
-4. Valvola motorizzata scarico acque chiare, con misura di corrente
-5. 2 ingressi misura corrente da shunt 200 A / 75 mV
-6. 2 ingressi 12 V aux — stato cellula e cabina
-7. ~~Interfaccia motore Ducato~~ — delegata a slave futuro sul bus RS485
-8. Interfaccia con il comando remoto dell'inverter Renogy 2000 W (in serie fra inverter e comando)
-9. Sensore di temperatura sul serbatoio
-10. Pistone elettrico per scarico acque grigie
-11. Relè accensione telecamera scarico grigie
-12. Interfaccia verso comando remoto in cabina per scarico serbatoi
-13. Modbus RS485 verso meter SDM120 — bus estendibile a slave futuri
+```mermaid
+flowchart LR
+  BAT["LFP service battery 12 V"] --> H2O["board-h2o"]
+  BAT --> THU["board-thunder"]
+  THU -- "actuator rail Vmot<br/>(global relay + 10 A fuse)" --> H2O
+  H2O -. Zigbee .-> HA["Home Assistant"]
+  THU -. Zigbee .-> HA
+```
 
-## Struttura
+## Repository
 
-| Cartella | Contenuto |
+| Path | Content |
 |---|---|
-| `idraulica/` | PCB idraulico (acque chiare/grigie, pompa, motori): requisiti, componenti, fogli, simulazioni |
-| `elettrica/` | PCB elettrico (shunt, inverter, relè globale): requisiti, componenti, fogli, simulazioni |
-| `docs/` | Specifica funzionale e registro componenti **comuni** |
-| `hardware/` | Parti comuni (ingressi, IMU, mappa pin), datasheet, progetto EasyEDA |
-| `firmware/` | Firmware rev. 2 |
-| `old/` | Progetto rev. 1 archiviato — solo consultazione |
-
-## Stato
-
-Specifica in bozza: 13 funzioni confermate, punti aperti in `docs/frd.md` §3. Nessuna scelta di componente congelata.
+| [`board-h2o/`](board-h2o/README.md) | [Requirements](board-h2o/requirements/README.md), [components](board-h2o/components.md), [manufacturing](board-h2o/manufacturing/), [firmware](board-h2o/firmware/), [simulations](board-h2o/sim/) |
+| [`board-thunder/`](board-thunder/frd.md) | [Requirements](board-thunder/frd.md), [components](board-thunder/components.md), circuit studies, [simulations](board-thunder/sim/) |
+| [`docs/`](docs/) | [Common requirements](docs/frd.md), [common components](docs/components.md), revision history |
+| [`hardware/`](hardware/) | EasyEDA project, ESP32-C6-Zero module notes, datasheets |
+| [`.claude/`](.claude/) | Project hooks, skills and agents for Claude Code |

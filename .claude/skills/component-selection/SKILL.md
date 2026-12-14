@@ -10,7 +10,7 @@ Argomento: $ARGUMENTS
 
 ## 1. Requisito
 
-- Individua i `REQ-*` in `docs/frd.md` che il componente deve soddisfare. Se non esistono o sono `Open` nei parametri che decidono la scelta, **fermati** e usa la skill `hardware-requirements-engineer` prima di proporre part number.
+- Individua i requisiti (`REQ-*` in `docs/frd.md` / `board-thunder/frd.md`, `H2O-*` in `board-h2o/requirements/`) che il componente deve soddisfare. Se non esistono o sono `Open` nei parametri che decidono la scelta, **fermati** e usa la skill `hardware-requirements-engineer` prima di proporre part number.
 - Elenca i parametri decisivi con il valore richiesto e il caso peggiore (tensione max 16 V continui / transitori, temperatura −10…+60 °C salvo diverso REQ-ENV).
 
 ## 2. Candidati
@@ -18,7 +18,7 @@ Argomento: $ARGUMENTS
 - Al massimo 3 candidati. Tabella: parametro | richiesto | candidato A | B | C | margine.
 - Applica derating: tensione ≥ 1,25× il caso peggiore continuo salvo diversa prescrizione; corrente e dissipazione alla temperatura massima, non a 25 °C.
 - Vincoli di produzione da `caravantic-conventions` (package, assemblaggio manuale, disponibilità LCSC).
-- Preferisci componenti già in BOM o già usati in `old/` se soddisfano il requisito: una riga di BOM in meno.
+- Preferisci componenti già in BOM o già usati nella rev. 1 se soddisfano il requisito: una riga di BOM in meno.
 
 ## 3. Verifica
 

@@ -2,3 +2,5 @@
 *.md text eol=lf
 *.json text eol=lf
 *.eprj2 binary
+*.pdf binary
+*.xlsx binary
